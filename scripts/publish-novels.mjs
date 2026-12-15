@@ -3,7 +3,7 @@ import admin from "firebase-admin";
 const rawServiceAccount = process.env.FIREBASE_SERVICE_ACCOUNT;
 const databaseURL = process.env.FIREBASE_DATABASE_URL;
 if (!rawServiceAccount || !databaseURL) {
-  throw new Error("Missing FIREBASE_SERVICE_ACCOUNT or FIREBASE_DATABASE_URL GitHub Actions secret.");
+  throw new Error("Missing FIREBASE_SERVICE_ACCOUNT or FIREBASE_DATABASE_URL GitHub Actions secret. Add both in Settings > Secrets and variables > Actions.");
 }
 
 const serviceAccount = JSON.parse(rawServiceAccount);
@@ -18,12 +18,13 @@ const now = Date.now();
 const draftSnapshot = await db.ref("c/spw/novelDrafts/episodes").get();
 const drafts = draftSnapshot.val() || {};
 let published = 0;
-let skipped = 0;
+let errors = 0;
+let ignored = 0;
 
 for (const [id, episode] of Object.entries(drafts)) {
   if (!/^[a-z0-9_-]{4,80}$/i.test(id)) {
-    console.warn("Skipping invalid episode ID:", id);
-    skipped += 1;
+    console.warn("Ignoring invalid episode ID:", id);
+    ignored += 1;
     continue;
   }
   if (!episode || episode.status !== "scheduled" ||
@@ -32,58 +33,83 @@ for (const [id, episode] of Object.entries(drafts)) {
     continue;
   }
 
-  const existing = await db.ref("c/spw/public/novelReader/episodes/" + id).get();
-  if (existing.exists()) {
-    await db.ref("c/spw/novelDrafts/episodes/" + id + "/status").set("published");
-    continue;
-  }
+  const episodeRef = db.ref("c/spw/novelDrafts/episodes/" + id);
+  try {
+    await episodeRef.update({ publishStatus: "processing", publishError: null, lastPublishAttemptAt: now });
 
-  const pageSnapshot = await db.ref("c/spw/novelDraftPages/" + id).get();
-  const pages = pageSnapshot.val() || {};
-  const pageKeys = Object.keys(pages).sort((a, b) => Number(a) - Number(b));
-  if (!pageKeys.length || pageKeys.length > 20) {
-    console.warn("Skipping episode with missing or excessive pages:", id);
-    skipped += 1;
-    continue;
-  }
+    const pageRoot = db.ref("c/spw/novelDraftPages/" + id);
+    const pageRef = episode.pageVersion
+      ? pageRoot.child(String(episode.pageVersion))
+      : pageRoot;
+    const pageSnapshot = await pageRef.get();
+    const pages = pageSnapshot.val() || {};
+    const pageKeys = Object.keys(pages)
+      .filter(key => /^\d+$/.test(key))
+      .sort((a, b) => Number(a) - Number(b));
 
-  const orderedPages = {};
-  pageKeys.forEach((key, index) => {
-    const value = pages[key];
-    if (typeof value === "string" && /^data:image\/(jpeg|png|webp);base64,/i.test(value)) {
-      orderedPages[String(index + 1)] = value;
+    if (!pageKeys.length || pageKeys.length > 20) {
+      throw new Error("ไม่พบภาพหน้าตอน หรือจำนวนภาพเกิน 20 หน้า");
     }
-  });
-  if (Object.keys(orderedPages).length !== pageKeys.length) {
-    console.warn("Skipping episode with invalid page data:", id);
-    skipped += 1;
-    continue;
+
+    const orderedPages = {};
+    pageKeys.forEach((key, index) => {
+      const value = pages[key];
+      if (typeof value !== "string" ||
+          !/^data:image\/(jpeg|png|webp);base64,/i.test(value) ||
+          value.length > 2200000) {
+        throw new Error("ข้อมูลภาพหน้า " + (index + 1) + " ไม่สมบูรณ์หรือมีขนาดเกินกำหนด");
+      }
+      orderedPages[String(index + 1)] = value;
+    });
+
+    const cover = typeof episode.cover === "string" &&
+      (/^https:\/\//i.test(episode.cover) || /^assets\/novel\/[a-z0-9._-]+$/i.test(episode.cover))
+      ? episode.cover
+      : null;
+    const youtubeVideoId = String(episode.youtubeVideoId || "").trim();
+    if (youtubeVideoId && !/^[A-Za-z0-9_-]{11}$/.test(youtubeVideoId)) {
+      throw new Error("รหัสวิดีโอ YouTube ไม่ถูกต้อง");
+    }
+
+    const publicEpisode = {
+      title: String(episode.title || "").slice(0, 120),
+      synopsis: String(episode.synopsis || "").slice(0, 600),
+      cover,
+      number: Number(episode.number) || 1,
+      pageCount: pageKeys.length,
+      youtubeVideoId: youtubeVideoId || null,
+      status: "published",
+      publishedAt: now,
+      order: Number(episode.order) || Number(episode.number) || 1
+    };
+
+    const updates = {};
+    updates["c/spw/public/novelReader/episodes/" + id] = publicEpisode;
+    updates["c/spw/public/novelReader/pages/" + id] = orderedPages;
+    updates["c/spw/novelDrafts/episodes/" + id + "/status"] = "published";
+    updates["c/spw/novelDrafts/episodes/" + id + "/publishStatus"] = "published";
+    updates["c/spw/novelDrafts/episodes/" + id + "/publishError"] = null;
+    updates["c/spw/novelDrafts/episodes/" + id + "/publishedAt"] = now;
+    updates["c/spw/novelDrafts/episodes/" + id + "/lastPublishAttemptAt"] = now;
+
+    await root.update(updates);
+    published += 1;
+    console.log("Published scheduled episode:", id, publicEpisode.title);
+  } catch (error) {
+    errors += 1;
+    const message = String(error && error.message || error).slice(0, 300);
+    console.error("Could not publish scheduled episode:", id, message);
+    try {
+      await episodeRef.update({
+        publishStatus: "error",
+        publishError: message,
+        lastPublishAttemptAt: now
+      });
+    } catch (statusError) {
+      console.error("Could not write publish error status:", id, statusError);
+    }
   }
-
-  const cover = typeof episode.cover === "string" && /^https:\/\//i.test(episode.cover)
-    ? episode.cover
-    : null;
-  const publicEpisode = {
-    title: String(episode.title || "").slice(0, 120),
-    synopsis: String(episode.synopsis || "").slice(0, 600),
-    cover,
-    number: Number(episode.number) || 1,
-    pageCount: pageKeys.length,
-    status: "published",
-    publishedAt: now,
-    order: Number(episode.order) || Number(episode.number) || 1
-  };
-
-  const updates = {};
-  updates["c/spw/public/novelReader/episodes/" + id] = publicEpisode;
-  updates["c/spw/public/novelReader/pages/" + id] = orderedPages;
-  updates["c/spw/novelDrafts/episodes/" + id + "/status"] = "published";
-  updates["c/spw/novelDrafts/episodes/" + id + "/publishedAt"] = now;
-
-  await root.update(updates);
-  published += 1;
-  console.log("Published scheduled episode:", id, publicEpisode.title);
 }
 
-console.log("Scheduled novel publication finished.", { published, skipped });
+console.log("Scheduled novel publication finished.", { published, errors, ignored });
 await admin.app().delete();

@@ -8,14 +8,26 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: publish-scheduled-novels
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Check required Firebase secrets
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_DATABASE_URL: ${{ secrets.FIREBASE_DATABASE_URL }}
+        run: |
+          test -n "$FIREBASE_SERVICE_ACCOUNT" || (echo "::error::Missing FIREBASE_SERVICE_ACCOUNT secret"; exit 1)
+          test -n "$FIREBASE_DATABASE_URL" || (echo "::error::Missing FIREBASE_DATABASE_URL secret"; exit 1)
       - name: Install Firebase Admin SDK
         run: npm install --no-save firebase-admin
       - name: Publish due episodes

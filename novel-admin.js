@@ -15,11 +15,22 @@
   const dayISO=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(t));
   async function load(){
     if(!ready())return;
-    const [drafts,donations,comments,settings,views,reactions]=await Promise.all([
+    D.loadError=null;D.loadWarning=[];
+    const results=await Promise.allSettled([
       get('novelDrafts/episodes'),get('novelInbox/donations'),get('novelInbox/comments'),
       get('public/novelReader/settings'),get('public/novelReader/views'),get('public/novelReader/reactions')
     ]);
-    D.drafts=drafts||{};D.donations=donations||{};D.comments=comments||{};D.settings=settings||{};D.views=views||{};D.reactions=reactions||{};
+    if(results[0].status==='rejected'){
+      D.loadError=results[0].reason&&results[0].reason.message||String(results[0].reason||'อ่านข้อมูลตอนไม่สำเร็จ');
+      throw new Error(D.loadError);
+    }
+    D.drafts=results[0].value||{};
+    const keys=['donations','comments','settings','views','reactions'];
+    keys.forEach((key,i)=>{
+      const r=results[i+1];
+      if(r.status==='fulfilled')D[key]=r.value||{};
+      else{D[key]={};D.loadWarning.push(key+': '+(r.reason&&r.reason.message||'อ่านข้อมูลไม่สำเร็จ'));}
+    });
   }
   const pendingDonations=()=>Object.entries(D.donations||{}).filter(([,v])=>v&&v.status==='pending').map(([id,v])=>({...v,id}));
   const pendingComments=()=>Object.entries(D.comments||{}).flatMap(([episode,r])=>Object.entries(r||{}).filter(([,v])=>v&&v.status==='pending').map(([id,v])=>({...v,id,episode})));
@@ -27,11 +38,22 @@
   const reactionCount=()=>Object.values(D.reactions||{}).reduce((n,eps)=>n+Object.keys(eps||{}).length,0);
   function render(){
     if(!ready())return{title:'จัดการนิยายภาพ',body:'<section class="card">หน้านี้สำหรับครูที่ปรึกษาชมรมสรรพวาทิตเท่านั้น</section>'};
-    if(D.drafts===null){load().then(()=>A.rerender()).catch(e=>{D.drafts={};toast('โหลดข้อมูลไม่สำเร็จ: '+(e.message||e));});return{title:'จัดการนิยายภาพ',body:'<section class="card">กำลังโหลดข้อมูล…</section>'};}
-    const eps=Object.entries(D.drafts||{}).map(([id,e])=>({...e,id})).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)),donations=pendingDonations(),comments=pendingComments();
+    if(D.drafts===null){
+      if(D.loadError)return{title:'จัดการนิยายภาพ',body:'<section class="card"><div class="lb">โหลดข้อมูลนิยายไม่สำเร็จ</div><p class="muted">'+esc(D.loadError)+'</p><button class="btn gold" data-act="novelRefresh">ลองโหลดอีกครั้ง</button></section>'};
+      load().then(()=>A.rerender()).catch(()=>A.rerender());
+      return{title:'จัดการนิยายภาพ',body:'<section class="card">กำลังโหลดข้อมูลนิยายภาพ…</section>'};
+    }
+    const eps=Object.entries(D.drafts||{}).map(([id,e])=>({...e,id})).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+    const donations=pendingDonations(),comments=pendingComments();
     let b='<section class="card"><div class="lb">ภาพรวมการอ่าน</div><div class="g3"><div><b class="num">'+money(viewCount())+'</b><div class="muted">ยอดอ่านไม่ซ้ำรายวัน</div></div><div><b class="num">'+money(reactionCount())+'</b><div class="muted">ปฏิกิริยา</div></div><div><b class="num">'+money(eps.filter(x=>x.status==="published").length)+'</b><div class="muted">ตอนที่เผยแพร่แล้ว</div></div></div></section>';
-    b+='<div class="row wrap" style="margin-bottom:14px"><button class="btn gold" data-act="novelNew">เพิ่มตอนใหม่</button><button class="btn ghost" data-act="novelSettings">ตั้งค่าหน้าอ่านและ QR</button><button class="btn ghost" data-act="novelRefresh">รีเฟรชข้อมูล</button><a class="btn ghost" href="novel.html" target="_blank" rel="noopener">เปิดหน้าอ่าน</a></div>';
-    b+='<section class="card"><div class="lb">ตอนทั้งหมด ('+eps.length+')</div>'+(eps.map(e=>'<div class="mrow"><span class="grow"><b>'+esc(e.title||'ไม่ระบุชื่อ')+'</b><span class="muted">'+(e.status==='published'?'เผยแพร่แล้ว':e.status==='scheduled'?'ตั้งเวลาเผยแพร่':'ฉบับร่าง')+' · '+(e.publishAt?dateTH(e.publishAt):'ยังไม่กำหนดเวลา')+' · '+(e.pageCount||0)+' หน้า</span></span><button class="btn sm ghost" data-act="novelEdit" data-id="'+esc(e.id)+'">แก้ไข</button>'+(e.status==='published'?'<button class="btn sm ghost" data-act="novelUnpublish" data-id="'+esc(e.id)+'">ถอนเผยแพร่</button>':'')+'</div>').join('')||'<div class="empty">ยังไม่มีตอน</div>')+'</section>';
+    b+='<div class="row wrap" style="margin-bottom:14px"><button class="btn gold" data-act="novelNew">เพิ่มตอนใหม่</button><button class="btn ghost" data-act="novelSettings">ตั้งค่าหน้าอ่านและ QR</button><button class="btn ghost" data-act="novelRefresh">รีเฟรชข้อมูล</button><a class="btn ghost" href="novel.html" target="_blank" rel="noopener">เปิดหน้าอ่าน</a><a class="btn ghost" href="https://github.com/Matang41/sapphawathit/actions/workflows/publish-novels.yml" target="_blank" rel="noopener">สถานะระบบตั้งเวลา</a></div>';
+    if(D.loadWarning.length)b+='<section class="card"><div class="note warn">โหลดข้อมูลบางส่วนไม่สำเร็จ: '+esc(D.loadWarning.join(' · '))+' · ตรวจสอบ Rules และการเชื่อมต่อ</div></section>';
+    b+='<section class="card"><div class="lb">ตอนทั้งหมด ('+eps.length+')</div>'+(eps.map(e=>{
+      const state=e.status==='published'?'เผยแพร่แล้ว':e.status==='scheduled'?'อยู่ในคิวเผยแพร่':'ฉบับร่าง';
+      const publishIssue=e.publishStatus==='error'?'<div class="note warn" style="margin-top:6px">เผยแพร่ไม่สำเร็จ: '+esc(e.publishError||'ไม่ทราบสาเหตุ')+'</div>':'';
+      const publishHint=e.status==='scheduled'&&e.publishStatus!=='error'?'<div class="muted">ระบบตรวจคิวทุก 5 นาที · หากเลยเวลาแล้วยังไม่ขึ้น ให้ตรวจ Workflow และ Secrets</div>':'';
+      return '<div class="mrow" style="align-items:flex-start"><span class="grow"><b>'+esc(e.title||'ไม่ระบุชื่อ')+'</b><span class="muted">'+state+' · '+(e.publishAt?dateTH(e.publishAt):'ไม่กำหนดเวลา')+' · '+(e.pageCount||0)+' หน้า'+(e.youtubeVideoId?' · มีเพลง YouTube':'')+'</span>'+publishHint+publishIssue+'</span><div class="row wrap"><button class="btn sm ghost" data-act="novelEdit" data-id="'+esc(e.id)+'">แก้ไข</button>'+(e.status==='published'?'<button class="btn sm ghost" data-act="novelUnpublish" data-id="'+esc(e.id)+'">ถอนเผยแพร่</button>':'')+(e.status==='scheduled'?'<button class="btn sm ghost" data-act="novelRetryPublish" data-id="'+esc(e.id)+'">ส่งเข้าคิวใหม่</button>':'')+'<button class="btn sm danger" data-act="novelDelete" data-id="'+esc(e.id)+'">ลบ</button></div></div>';
+    }).join('')||'<div class="empty">ยังไม่มีตอน</div>')+'</section>';
     b+='<section class="card"><div class="lb">แจ้งบริจาครอตรวจสอบ ('+donations.length+')</div>'+(donations.map(d=>'<div class="mrow"><span class="grow"><b>'+money(d.amount)+' บาท · '+esc(d.method==='promptpay'?'พร้อมเพย์':'TrueMoney')+'</b><span class="muted">'+esc(d.name||'ไม่ประสงค์ออกนาม')+' · '+dateTH(d.transferAt)+'</span></span><button class="btn sm" data-act="novelDonationOpen" data-id="'+esc(d.id)+'">ตรวจสอบ</button></div>').join('')||'<div class="empty">ไม่มีรายการค้างตรวจ</div>')+'</section>';
     b+='<section class="card"><div class="lb">ความคิดเห็นรอตรวจสอบ ('+comments.length+')</div>'+(comments.map(c=>'<div class="mrow"><span class="grow"><b>'+esc(c.name||'ผู้สนับสนุน')+'</b><span class="muted">'+esc(c.text||'')+'</span></span><button class="btn sm" data-act="novelCommentOpen" data-id="'+esc(c.id)+'" data-episode="'+esc(c.episode)+'">ตรวจสอบ</button></div>').join('')||'<div class="empty">ไม่มีความคิดเห็นค้างตรวจ</div>')+'</section>';
     return{title:'จัดการนิยายภาพ',body:b};
@@ -40,81 +62,142 @@
   A.V.noveladmin=render;
   A.NAVS.push({id:'novelreader',label:'นิยายภาพ',icon:'grid',order:75,show:()=>M.C._club===CLUB});
   A.NAVS.push({id:'noveladmin',label:'จัดการนิยายภาพ',icon:'grid',order:82,show:()=>A.teacher()&&M.C._club===CLUB});
+  function parseYoutubeId(value){
+    const s=String(value||'').trim();
+    if(/^[A-Za-z0-9_-]{11}$/.test(s))return s;
+    try{
+      const u=new URL(s),host=u.hostname.toLowerCase().replace(/^www\./,'');
+      let id='';
+      if(host==='youtu.be')id=u.pathname.split('/').filter(Boolean)[0]||'';
+      else if(['youtube.com','m.youtube.com','music.youtube.com','youtube-nocookie.com'].includes(host)){
+        id=u.searchParams.get('v')||((u.pathname.match(/\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{11})/)||[])[1]||'');
+      }
+      return /^[A-Za-z0-9_-]{11}$/.test(id)?id:'';
+    }catch(e){return'';}
+  }
+  function encodeNovelImage(file){
+    return new Promise((resolve,reject)=>{
+      const url=URL.createObjectURL(file),img=new Image();
+      img.onload=()=>{
+        URL.revokeObjectURL(url);
+        try{
+          const sw=img.naturalWidth,sh=img.naturalHeight;
+          if(!sw||!sh)throw new Error('ภาพไม่มีขนาดที่อ่านได้');
+          const presets=[{w:2600,q:.92},{w:2600,q:.88},{w:2400,q:.86},{w:2200,q:.84},{w:2000,q:.80}];
+          for(const preset of presets){
+            const scale=Math.min(1,preset.w/sw,16000/sh,Math.sqrt(28000000/(sw*sh)));
+            const w=Math.max(1,Math.round(sw*scale)),h=Math.max(1,Math.round(sh*scale));
+            const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+            const ctx=canvas.getContext('2d',{alpha:true});if(!ctx)throw new Error('เบราว์เซอร์สร้างพื้นที่แปลงภาพไม่ได้');
+            ctx.drawImage(img,0,0,w,h);
+            let data=canvas.toDataURL('image/webp',preset.q);
+            if(!data.startsWith('data:image/webp;base64,')){
+              ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
+              data=canvas.toDataURL('image/jpeg',preset.q);
+            }
+            if(data.length<=2200000){resolve({data,width:w,height:h,format:data.startsWith('data:image/webp')?'WebP':'JPEG'});return;}
+          }
+          throw new Error('ภาพยังมีขนาดใหญ่เกิน 1.6 MB หลังบีบอัด กรุณาลดขนาดไฟล์ต้นฉบับก่อนอัปโหลด');
+        }catch(e){reject(e);}
+      };
+      img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('อ่านไฟล์ภาพไม่ได้ กรุณาใช้ JPG, PNG หรือ WEBP'));};
+      img.src=url;
+    });
+  }
   function episodeForm(id){
     if(!ready())return;
     const old=id?(D.drafts||{})[id]:null;
     if(id&&!old)return toast('ไม่พบตอนที่ต้องการแก้ไข');
     let requestedStatus='draft';
+    const oldYoutube=old?.youtubeVideoId?'https://youtu.be/'+old.youtubeVideoId:'';
     const w=modal('<h3>'+(old?'แก้ไขตอน':'เพิ่มตอนใหม่')+'</h3><form class="form">'+
       A.fld('ชื่อตอน','<input class="in" id="na-title" maxlength="120" required value="'+esc(old?.title||'')+'">')+
       A.fld('เลขตอน / ลำดับ','<input class="in" id="na-number" type="number" min="1" value="'+esc(old?.number||Object.keys(D.drafts||{}).length+1)+'">')+
       A.fld('เรื่องย่อ','<textarea class="in" id="na-synopsis" rows="3" maxlength="600">'+esc(old?.synopsis||'')+'</textarea>')+
-      A.fld('ภาพปก URL (เว้นว่างเพื่อใช้ค่าเริ่มต้นของ EP.1)','<input class="in" id="na-cover" type="url" value="'+esc(old?.cover||'')+'" placeholder="https://… หรือเว้นว่าง">')+
-      A.fld('กำหนดเผยแพร่ (เวลาไทย)','<input class="in" id="na-time" type="datetime-local" value="'+dtLocal(old?.publishAt||Date.now())+'" required>')+
-      A.fld('ภาพหน้าตอน (เลือกได้หลายภาพ)','<input class="in" id="na-pages" type="file" accept="image/*" multiple>','รองรับ JPG, PNG และ WEBP สูงสุด 20 หน้า ระบบจะย่อ/บีบอัดภาพให้อัตโนมัติ หากไม่เลือกภาพใหม่ ระบบจะเก็บภาพเดิมไว้')+
+      A.fld('ภาพปก URL (เว้นว่างเพื่อใช้ค่าเริ่มต้นของ EP.1)','<input class="in" id="na-cover" type="text" value="'+esc(old?.cover||'')+'" placeholder="https://… หรือ assets/novel/…">')+
+      A.fld('เพลงประกอบตอนจาก YouTube (ไม่บังคับ)','<input class="in" id="na-youtube" type="url" value="'+esc(oldYoutube)+'" placeholder="วางลิงก์ YouTube ของเพลงประกอบ">','รองรับลิงก์ youtube.com/watch, youtu.be, Shorts หรือรหัสวิดีโอ 11 ตัวอักษร')+
+      A.fld('กำหนดเผยแพร่ (เวลาไทย)','<input class="in" id="na-time" type="datetime-local" value="'+dtLocal(old?.publishAt||Date.now())+'">','ไม่ต้องกำหนดเวลาก็ได้เมื่อบันทึกเป็นฉบับร่าง')+
+      A.fld('ภาพหน้าตอน (เลือกได้หลายภาพ)','<input class="in" id="na-pages" type="file" accept="image/jpeg,image/png,image/webp" multiple>','สูงสุด 20 หน้า · คงสัดส่วนและรายละเอียดภาพ · บีบอัดเป็น WebP คุณภาพสูง · บันทึกทีละหน้าเพื่อป้องกันการส่งข้อมูลก้อนใหญ่ หากไม่เลือกภาพใหม่จะเก็บภาพเดิม')+
       '<div id="na-progress" class="note" style="margin-top:10px">ยังไม่ได้เลือกภาพใหม่</div>'+
-      '<div class="note warn">ฉบับร่างจะยังไม่เปิดให้สาธารณะเห็น ส่วนตั้งเวลาเผยแพร่จะเข้าคิวเมื่อระบบ GitHub Actions พร้อมใช้งาน</div>'+
-      '<div class="row wrap" style="margin-top:14px"><button type="button" class="btn ghost grow" data-close>ยกเลิก</button><button type="submit" class="btn ghost grow" data-status="draft">บันทึกร่าง</button><button type="submit" class="btn gold grow" data-status="scheduled">ตั้งเวลา</button></div></form>',{sticky:true,wide:true});
+      '<div class="note">ภาพจะเก็บความละเอียดเดิมเท่าที่ขนาดไฟล์รองรับ โดยไม่ย่อเหลือ 1,400 พิกเซลเหมือนระบบเดิม · สูงสุดประมาณ 1.6 MB ต่อหน้า</div>'+
+      '<div class="note warn">ฉบับร่างจะไม่แสดงสาธารณะ · ตั้งเวลาและเผยแพร่ทันทีใช้ระบบ GitHub Actions ซึ่งต้องตั้งค่า Secrets เชื่อม Firebase ให้ครบก่อน</div>'+
+      '<div class="row wrap" style="margin-top:14px"><button type="button" class="btn ghost grow" data-close>ยกเลิก</button><button type="submit" class="btn ghost grow" data-status="draft">บันทึกร่าง</button><button type="submit" class="btn ghost grow" data-status="scheduled">ตั้งเวลา</button><button type="submit" class="btn gold grow" data-status="now">เผยแพร่ทันที</button></div></form>',{sticky:true,wide:true});
     const form=$('form',w),fileInput=$('#na-pages',w),progress=$('#na-progress',w);
     w.querySelectorAll('button[data-status]').forEach(btn=>btn.addEventListener('click',()=>{requestedStatus=btn.dataset.status;}));
     fileInput.addEventListener('change',()=>{
       const files=Array.from(fileInput.files||[]);
-      progress.textContent=files.length?('เลือกแล้ว '+files.length+' ภาพ · '+(files.reduce((n,f)=>n+f.size,0)/1024/1024).toFixed(2)+' MB (จะบีบอัดก่อนบันทึก)'):'ยังไม่ได้เลือกภาพใหม่ · คงภาพเดิมไว้';
+      progress.textContent=files.length?('เลือกแล้ว '+files.length+' ภาพ · '+(files.reduce((n,f)=>n+f.size,0)/1024/1024).toFixed(2)+' MB · ระบบจะบีบอัดและบันทึกทีละหน้า'):'ยังไม่ได้เลือกภาพใหม่ · คงภาพเดิมไว้';
     });
     form.addEventListener('submit',async ev=>{
       ev.preventDefault();
-      const status=requestedStatus,title=$('#na-title',w).value.trim(),synopsis=$('#na-synopsis',w).value.trim(),cover=$('#na-cover',w).value.trim(),publishAt=parseLocal($('#na-time',w).value),number=Number($('#na-number',w).value)||1;
+      const status=requestedStatus,nextStatus=status==='now'?'scheduled':status;
+      const title=$('#na-title',w).value.trim(),synopsis=$('#na-synopsis',w).value.trim(),cover=$('#na-cover',w).value.trim();
+      const timeValue=$('#na-time',w).value;
+      const publishAt=status==='now'?Date.now():(timeValue?parseLocal(timeValue):null);
+      const number=Number($('#na-number',w).value)||1;
+      const youtubeInput=$('#na-youtube',w).value.trim(),youtubeVideoId=youtubeInput?parseYoutubeId(youtubeInput):null;
       if(!title)return toast('กรอกชื่อตอนก่อน');
-      if(!Number.isFinite(publishAt))return toast('กำหนดวันเวลาไม่ถูกต้อง');
-      if(cover&&!/^https:\/\//i.test(cover))return toast('ภาพปกต้องเป็น URL https://');
+      if(nextStatus==='scheduled'&&!Number.isFinite(publishAt))return toast('กรุณากำหนดวันและเวลาเผยแพร่');
+      if(cover&&!(/^https:\/\//i.test(cover)||/^assets\/novel\/[a-z0-9._-]+$/i.test(cover)))return toast('ภาพปกต้องเป็น URL https:// หรือไฟล์ใน assets/novel/');
+      if(youtubeInput&&!youtubeVideoId)return toast('ลิงก์ YouTube ไม่ถูกต้อง กรุณาวางลิงก์วิดีโอหรือรหัส YouTube 11 ตัวอักษร');
       const files=Array.from(fileInput.files||[]);
       if(files.length>20)return toast('หนึ่งตอนเลือกภาพได้ไม่เกิน 20 หน้า');
+      if(files.some(f=>!/^image\/(jpeg|png|webp)$/i.test(f.type)))return toast('รองรับเฉพาะ JPG, PNG และ WEBP');
+      if(files.some(f=>f.size>25*1024*1024))return toast('ไฟล์ต้นฉบับต้องไม่เกิน 25 MB ต่อภาพ');
       if(!old&&!files.length)return toast('เลือกภาพหน้าตอนอย่างน้อยหนึ่งภาพ');
-      const submitButtons=Array.from(w.querySelectorAll('button[data-status]'));
-      submitButtons.forEach(btn=>btn.disabled=true);
-      const selectedButton=submitButtons.find(btn=>btn.dataset.status===status);
-      if(selectedButton)selectedButton.textContent='กำลังบันทึก…';
+      const buttons=Array.from(w.querySelectorAll('button[data-status]'));
+      buttons.forEach(btn=>btn.disabled=true);
+      const selected=buttons.find(btn=>btn.dataset.status===status);
+      if(selected)selected.textContent='กำลังบันทึก…';
+      let newVersion=null;
       try{
         const episodeId=id||M.uid();
-        let pageCount=Number(old?.pageCount)||0;
+        let pageCount=Number(old?.pageCount)||0,pageVersion=old?.pageVersion||null,totalChars=0;
         if(files.length){
-          if(files.some(f=>!/^image\//i.test(f.type)))throw new Error('มีไฟล์ที่ไม่ใช่ภาพ กรุณาเลือก JPG, PNG หรือ WEBP');
-          const pages={};let totalChars=0;
+          newVersion=M.uid().replace(/[^a-z0-9_-]/gi,'').slice(0,40);
           for(let i=0;i<files.length;i++){
-            progress.textContent='กำลังย่อภาพหน้า '+(i+1)+'/'+files.length+'…';
-            let src='';
-            const presets=[[1400,.76],[1200,.68],[1000,.60],[850,.52]];
-            for(const [max,q] of presets){
-              try{src=await M.fileToImage(files[i],max,q);}catch(err){throw new Error('อ่านภาพหน้า '+(i+1)+' ไม่ได้ กรุณาแปลงเป็น JPG หรือ PNG แล้วลองใหม่');}
-              if(src.length<=850000)break;
-            }
-            if(!/^data:image\/(jpeg|png);base64,/i.test(src))throw new Error('แปลงภาพหน้า '+(i+1)+' ไม่สำเร็จ');
-            if(src.length>850000)throw new Error('ภาพหน้า '+(i+1)+' ยังใหญ่เกินไป แม้ระบบบีบอัดแล้ว กรุณาลดขนาดภาพก่อนเลือกใหม่');
-            pages[String(i+1)]=src;totalChars+=src.length;
-            if(totalChars>9000000)throw new Error('ภาพรวมทั้งตอนใหญ่เกิน 9 MB กรุณาแบ่งเป็นหลายตอนหรือลดจำนวนภาพ');
+            progress.textContent='กำลังแปลงภาพหน้า '+(i+1)+'/'+files.length+' เป็น WebP ความละเอียดสูง…';
+            const optimized=await encodeNovelImage(files[i]);
+            totalChars+=optimized.data.length;
+            if(totalChars>36000000)throw new Error('ภาพรวมทั้งตอนเกิน 27 MB หลังบีบอัด กรุณาแบ่งเป็นหลายตอน');
+            progress.textContent='กำลังบันทึกหน้า '+(i+1)+'/'+files.length+' ('+optimized.width+' × '+optimized.height+' px · '+optimized.format+')…';
+            await set('novelDraftPages/'+episodeId+'/'+newVersion+'/'+(i+1),optimized.data);
           }
-          progress.textContent='บีบอัดภาพครบแล้ว กำลังบันทึกภาพ '+files.length+' หน้า…';
-          await set('novelDraftPages/'+episodeId,pages);
-          pageCount=files.length;
+          pageCount=files.length;pageVersion=newVersion;
         }
-        if(!pageCount)throw new Error('ไม่พบภาพหน้าตอน หากเป็นการแก้ไข ให้เลือกภาพใหม่อย่างน้อยหนึ่งภาพ');
-        const defaultCover=number===1?'assets/novel/ep1-cover.webp':(old?.cover||null);
-        const rec={title,synopsis,cover:cover||defaultCover,number,pageCount,publishAt,status,createdAt:old?.createdAt||Date.now(),updatedAt:Date.now(),order:number};
-        progress.textContent='บันทึกข้อมูลตอน…';
+        if(!pageCount)throw new Error('ไม่พบภาพหน้าตอน');
+        const rec={
+          title,synopsis,cover:cover|| (number===1?'assets/novel/ep1-cover.webp':old?.cover||null),
+          number,pageCount,pageVersion:pageVersion||null,youtubeVideoId,
+          publishAt:nextStatus==='scheduled'?publishAt:null,status:nextStatus,
+          publishStatus:nextStatus==='scheduled'?'queued':null,publishError:null,
+          createdAt:old?.createdAt||Date.now(),updatedAt:Date.now(),order:number
+        };
+        progress.textContent='ภาพครบแล้ว กำลังบันทึกข้อมูลตอน…';
         await set('novelDrafts/episodes/'+episodeId,rec);
-        if(status!=='published'){
+        if(nextStatus!=='published'){
           await del('public/novelReader/episodes/'+episodeId);
           await del('public/novelReader/pages/'+episodeId);
         }
+        if(files.length&&old){
+          try{
+            if(old.pageVersion)await del('novelDraftPages/'+episodeId+'/'+old.pageVersion);
+            else{
+              const previous=await get('novelDraftPages/'+episodeId);
+              for(const key of Object.keys(previous||{}).filter(k=>/^\d+$/.test(k)))await del('novelDraftPages/'+episodeId+'/'+key);
+            }
+          }catch(cleanError){console.warn('Old novel image cleanup failed',cleanError);}
+        }
         progress.textContent='บันทึกเรียบร้อย';
-        toast(status==='scheduled'?'บันทึกเข้าคิวเผยแพร่แล้ว':'บันทึกร่างแล้ว');
+        toast(status==='now'?'ส่งเข้าคิวเผยแพร่ทันทีแล้ว · ระบบตรวจรอบอัตโนมัติภายใน 5 นาที':nextStatus==='scheduled'?'บันทึกเข้าคิวเผยแพร่แล้ว':'บันทึกร่างเรียบร้อย');
         w.remove();await load();A.rerender();
       }catch(e){
+        if(newVersion){try{await del('novelDraftPages/'+(id||'')+'/'+newVersion);}catch(cleanError){}}
         const msg=e&&e.message?e.message:String(e);
         progress.textContent='บันทึกไม่สำเร็จ: '+msg;
-        toast('บันทึกไม่สำเร็จ: '+msg,7000);
-        submitButtons.forEach(btn=>btn.disabled=false);
-        if(selectedButton)selectedButton.textContent=status==='draft'?'บันทึกร่าง':'ตั้งเวลา';
+        toast('บันทึกไม่สำเร็จ: '+msg,8000);
+        buttons.forEach(btn=>btn.disabled=false);
+        if(selected)selected.textContent=status==='draft'?'บันทึกร่าง':status==='now'?'เผยแพร่ทันที':'ตั้งเวลา';
       }
     });
   }
@@ -159,13 +242,51 @@
     $('#nc-reject',w).onclick=async()=>{await del('novelInbox/comments/'+episode+'/'+id);w.remove();await load();A.rerender();};
     $('#nc-approve',w).onclick=async()=>{try{await set('public/novelReader/comments/'+episode+'/'+id,{name:item.name||'ผู้สนับสนุน',text:item.text,at:item.at||Date.now()});await del('novelInbox/comments/'+episode+'/'+id);w.remove();toast('เผยแพร่ความคิดเห็นแล้ว');await load();A.rerender();}catch(e){toast('ทำรายการไม่สำเร็จ: '+(e.message||e));}};
   }
+  async function unpublishEpisode(id){
+    const ep=(D.drafts||{})[id];if(!ep)return toast('ไม่พบตอนนี้');
+    const ok=await M.confirmBox('ถอนเผยแพร่ตอน','ตอน “'+esc(ep.title||'')+'” จะถูกนำออกจากหน้าสาธารณะ แต่ยังเก็บฉบับร่างและภาพไว้','ถอนเผยแพร่',true);
+    if(!ok)return;
+    try{
+      await B.direct('update','',{
+        ['public/novelReader/episodes/'+id]:null,
+        ['public/novelReader/pages/'+id]:null,
+        ['novelDrafts/episodes/'+id+'/status']:'draft',
+        ['novelDrafts/episodes/'+id+'/publishStatus']:'unpublished',
+        ['novelDrafts/episodes/'+id+'/publishError']:null,
+        ['novelDrafts/episodes/'+id+'/publishedAt']:null,
+        ['novelDrafts/episodes/'+id+'/updatedAt']:Date.now()
+      });
+      toast('ถอนเผยแพร่แล้ว · เก็บต้นฉบับไว้ในฉบับร่าง');await load();A.rerender();
+    }catch(e){toast('ถอนเผยแพร่ไม่สำเร็จ: '+(e.message||e),8000);}
+  }
+  async function deleteEpisode(id){
+    const ep=(D.drafts||{})[id];if(!ep)return toast('ไม่พบตอนนี้');
+    const ok=await M.confirmBox('ลบตอนและไฟล์ทั้งหมด','ยืนยันลบ “'+esc(ep.title||'')+'” รวมทั้งภาพต้นฉบับ ภาพที่เผยแพร่ ปฏิกิริยา ความคิดเห็น และสถิติการอ่าน รายการนี้กู้คืนไม่ได้','ลบถาวร',true);
+    if(!ok)return;
+    try{
+      const paths=[
+        'novelDrafts/episodes/'+id,'novelDraftPages/'+id,
+        'public/novelReader/episodes/'+id,'public/novelReader/pages/'+id,
+        'public/novelReader/comments/'+id,'public/novelReader/reactions/'+id,
+        'public/novelReader/views/'+id,'novelInbox/comments/'+id
+      ];
+      const patch={};paths.forEach(p=>{patch[p]=null;});
+      await B.direct('update','',patch);
+      toast('ลบตอนและไฟล์ที่เกี่ยวข้องแล้ว');await load();A.rerender();
+    }catch(e){toast('ลบไม่สำเร็จ: '+(e.message||e),8000);}
+  }
   Object.assign(A.ACT,{
-    novelRefresh:async()=>{D.drafts=null;await load();A.rerender();},
+    novelRefresh:async()=>{D.drafts=null;D.loadError=null;try{await load();}catch(e){}A.rerender();},
     novelNew:()=>episodeForm(null),
     novelEdit:d=>episodeForm(d.id),
     novelSettings:settingsForm,
     novelDonationOpen:d=>donationOpen(d.id),
     novelCommentOpen:d=>commentOpen(d.id,d.episode),
-    novelUnpublish:async d=>{if(!confirm('ถอนเผยแพร่ตอนนี้?'))return;await del('public/novelReader/episodes/'+d.id);await del('public/novelReader/pages/'+d.id);await upd('novelDrafts/episodes/'+d.id,{status:'draft',updatedAt:Date.now()});await load();A.rerender();toast('ถอนเผยแพร่แล้ว');}
+    novelUnpublish:d=>unpublishEpisode(d.id),
+    novelDelete:d=>deleteEpisode(d.id),
+    novelRetryPublish:async d=>{
+      try{await upd('novelDrafts/episodes/'+d.id,{publishAt:Date.now(),publishStatus:'queued',publishError:null,updatedAt:Date.now()});toast('ส่งเข้าคิวใหม่แล้ว · ตรวจสอบ Workflow หากยังไม่เผยแพร่ภายใน 5 นาที');await load();A.rerender();}
+      catch(e){toast('ส่งเข้าคิวไม่สำเร็จ: '+(e.message||e),8000);}
+    }
   });
 })();
