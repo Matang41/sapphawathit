@@ -13,7 +13,7 @@
   const ref = p => db.ref(p);
   const path = (...p) => BASE + '/' + p.join('/');
   const val = async p => (await ref(p).once('value')).val();
-  const safeImage = url => /^https:\/\//i.test(String(url || '')) ? esc(url) : '';
+  const safeImage = url => { const v=String(url||''); return /^https:\/\//i.test(v) ? esc(v) : (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(v) ? v : ''); };
   function showError(msg){root.innerHTML='<div class="nr-empty">'+esc(msg)+'</div>';}
   function pageShell(){
     return '<section class="nr-hero"><div class="nr-kicker">SAPPHAWATHIT · VISUAL STORY LIBRARY</div><h1>เรื่องเล่าของพวกเรา<br>ชาวสรรพวาทิต</h1><p>พื้นที่รวบรวมเรื่องราว จินตนาการ และผลงานนิยายภาพของชมรมดนตรีไทย โรงเรียนสรรพวิทยาคม</p><div class="nr-row" style="margin-top:22px"><a class="nr-btn gold" href="#library">เลือกอ่านเรื่อง</a><a class="nr-btn ghost" href="#support">ร่วมสนับสนุนชมรม</a></div></section><section id="library"><div class="nr-section-head"><div><h2>คลังนิยายภาพ</h2><p>เลือกเรื่องที่สนใจ แล้วอ่านได้โดยไม่ต้องสมัครสมาชิก</p></div></div><div id="nr-series" class="nr-grid"></div></section><section id="support"><div class="nr-section-head"><div><h2>ร่วมสนับสนุนสรรพวาทิต</h2><p>ทุกการสนับสนุนเป็นกำลังใจให้พวกเราได้สร้างสรรค์ผลงานต่อไป</p></div></div>'+supportHTML()+'</section>';
