@@ -619,8 +619,8 @@
           ".read": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'ntpwm2541@gmail.com' || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).child($cid).val() == true))",
           "donations": {
             "$id": {
-              ".write": "auth != null && auth.token.firebase.sign_in_provider == 'anonymous' && $cid == 'spw' && !data.exists()",
-              ".validate": "newData.hasChildren(['amount','method','transferAt','name','at','status']) && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('amount').val() <= 100000 && (newData.child('method').val() == 'promptpay' || newData.child('method').val() == 'truemoney') && newData.child('transferAt').isNumber() && newData.child('name').isString() && newData.child('name').val().length <= 60 && newData.child('at').isNumber() && newData.child('status').val() == 'pending'",
+              ".write": "auth != null && auth.token.firebase.sign_in_provider == 'anonymous' && $cid == 'spw' && !data.exists() && newData.child('status').val() == 'pending'",
+              ".validate": "newData.hasChildren(['amount','method','transferAt','name','at','status']) && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('amount').val() <= 100000 && (newData.child('method').val() == 'promptpay' || newData.child('method').val() == 'truemoney') && newData.child('transferAt').isNumber() && newData.child('name').isString() && newData.child('name').val().length <= 60 && newData.child('at').isNumber() && (newData.child('status').val() == 'pending' || newData.child('status').val() == 'verified' || newData.child('status').val() == 'rejected')",
               "amount": {
                 ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 100000"
               },
@@ -640,10 +640,19 @@
                 ".validate": "newData.isNumber()"
               },
               "status": {
-                ".validate": "newData.val() == 'pending'"
+                ".validate": "newData.isString() && (newData.val() == 'pending' || newData.val() == 'verified' || newData.val() == 'rejected')"
               },
               "$other": {
                 ".validate": false
+              },
+              "reviewedAt": {
+                ".validate": "newData.isNumber()"
+              },
+              "reviewedBy": {
+                ".validate": "newData.isString() && newData.val().length <= 80"
+              },
+              "financeTxId": {
+                ".validate": "newData.isString() && newData.val().length <= 100"
               }
             }
           },
