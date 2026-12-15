@@ -9,7 +9,7 @@
   const clean = s => String(s || '').trim();
   const fmt = t => t ? new Date(t).toLocaleDateString('th-TH',{year:'numeric',month:'short',day:'numeric'}) : '';
   const dayKey = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replace(/-/g,'');
-  let db, visitor = null, settings = {}, episodes = {}, current = null, selectedAmount = 50;
+  let db, guestAuth, visitor = null, settings = {}, episodes = {}, current = null, selectedAmount = 50;
   const ref = p => db.ref(p);
   const path = (...p) => BASE + '/' + p.join('/');
   const val = async p => (await ref(p).once('value')).val();
@@ -70,7 +70,7 @@
     document.getElementById('nr-donation-submit').addEventListener('submit',submitDonation);
   }
   async function submitDonation(ev){
-    ev.preventDefault();const form=ev.currentTarget,btn=form.querySelector('button[type=submit');btn.disabled=true;
+    ev.preventDefault();const form=ev.currentTarget,btn=form.querySelector('button[type=submit]');btn.disabled=true;
     try{
       const amount=Number(document.getElementById('nr-amount').value),method=document.getElementById('nr-method').value,transferAt=new Date(document.getElementById('nr-transfer-at').value).getTime();
       const name=clean(document.getElementById('nr-name').value).slice(0,60),transactionRef=clean(document.getElementById('nr-ref').value).slice(0,80);
@@ -87,9 +87,9 @@
   async function boot(){
     try{
       if(!C||!C.firebase||!C.firebase.databaseURL)throw new Error('ยังไม่ได้ตั้งค่า Firebase');
-      if(!firebase.apps.length)firebase.initializeApp(C.firebase);
-      db=firebase.database();
-      try{if(!firebase.auth().currentUser)await firebase.auth().signInAnonymously();visitor=firebase.auth().currentUser&&firebase.auth().currentUser.uid;}catch(authErr){console.warn('Anonymous sign-in is not enabled for public feedback.',authErr);}
+      const guestApp=firebase.apps.find(x=>x.name==='spw-novel-reader')||firebase.initializeApp(C.firebase,'spw-novel-reader');
+      db=guestApp.database();guestAuth=guestApp.auth();
+      try{if(!guestAuth.currentUser)await guestAuth.signInAnonymously();visitor=guestAuth.currentUser&&guestAuth.currentUser.uid;}catch(authErr){console.warn('Anonymous sign-in is not enabled for public feedback.',authErr);}
       const [s,e]=await Promise.all([val(path('settings')),val(path('episodes'))]);settings=s||{};episodes=e||{};route();
       db.ref(path('episodes')).on('value',snap=>{episodes=snap.val()||{};if(!(location.hash||'').startsWith('#episode='))route();});
       db.ref(path('settings')).on('value',snap=>{settings=snap.val()||{};if(!(location.hash||'').startsWith('#episode='))route();});
