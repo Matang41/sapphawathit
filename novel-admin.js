@@ -149,9 +149,10 @@
       buttons.forEach(btn=>btn.disabled=true);
       const selected=buttons.find(btn=>btn.dataset.status===status);
       if(selected)selected.textContent='กำลังบันทึก…';
-      let newVersion=null;
+      let newVersion=null,activeEpisodeId=id||null;
       try{
-        const episodeId=id||M.uid();
+        const episodeId=activeEpisodeId||M.uid();
+        activeEpisodeId=episodeId;
         let pageCount=Number(old?.pageCount)||0,pageVersion=old?.pageVersion||null,totalChars=0;
         if(files.length){
           newVersion=M.uid().replace(/[^a-z0-9_-]/gi,'').slice(0,40);
@@ -192,7 +193,7 @@
         toast(status==='now'?'ส่งเข้าคิวเผยแพร่ทันทีแล้ว · ระบบตรวจรอบอัตโนมัติภายใน 5 นาที':nextStatus==='scheduled'?'บันทึกเข้าคิวเผยแพร่แล้ว':'บันทึกร่างเรียบร้อย');
         w.remove();await load();A.rerender();
       }catch(e){
-        if(newVersion){try{await del('novelDraftPages/'+(id||'')+'/'+newVersion);}catch(cleanError){}}
+        if(newVersion){try{await del('novelDraftPages/'+activeEpisodeId+'/'+newVersion);}catch(cleanError){}}
         const msg=e&&e.message?e.message:String(e);
         progress.textContent='บันทึกไม่สำเร็จ: '+msg;
         toast('บันทึกไม่สำเร็จ: '+msg,8000);
