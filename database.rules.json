@@ -191,7 +191,51 @@
      }
     },
     "public": {
-     ".read": true
+     ".read": true,
+     "novelReader": {
+      ".read": true,
+      "settings": {
+       ".read": true
+      },
+      "episodes": {
+       ".read": true
+      },
+      "pages": {
+       ".read": true
+      },
+      "comments": {
+       ".read": true
+      },
+      "reactions": {
+       ".read": true,
+       "$episode": {
+        "$uid": {
+         ".write": "auth != null && auth.token.firebase.sign_in_provider == 'anonymous' && $cid == 'spw' && auth.uid == $uid && (!root.child('c').child($cid).child('public').child('novelReader').child('settings').child('reactionsEnabled').exists() || root.child('c').child($cid).child('public').child('novelReader').child('settings').child('reactionsEnabled').val() == true)",
+         ".validate": "newData.hasChildren(['emoji','at']) && newData.child('emoji').isString() && (newData.child('emoji').val() == '😍' || newData.child('emoji').val() == '💜' || newData.child('emoji').val() == '👏' || newData.child('emoji').val() == '😂' || newData.child('emoji').val() == '🥹') && newData.child('at').isNumber()",
+         "emoji": {
+          ".validate": "newData.isString() && (newData.val() == '😍' || newData.val() == '💜' || newData.val() == '👏' || newData.val() == '😂' || newData.val() == '🥹')"
+         },
+         "at": {
+          ".validate": "newData.isNumber()"
+         },
+         "$other": {
+          ".validate": false
+         }
+        }
+       }
+      },
+      "views": {
+       ".read": true,
+       "$episode": {
+        "$day": {
+         "$uid": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider == 'anonymous' && $cid == 'spw' && auth.uid == $uid && !data.exists()",
+          ".validate": "newData.isBoolean() && newData.val() == true"
+         }
+        }
+       }
+      }
+     }
     },
     "applications": {
      ".read": "(((auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@sappha.ac.th')) && root.child('c').child($cid).child('members').child(auth.token.email.replace('@sappha.ac.th', '')).child('status').val() == 'active') && (root.child('c').child($cid).child('roles').child(auth.token.email.replace('@sappha.ac.th', '')).child('role').val() == 'secretary'))",
@@ -562,6 +606,99 @@
        }
       }
      }
+    },
+    "novelDrafts": {
+     ".read": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'ntpwm2541@gmail.com' || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).child($cid).val() == true))",
+     ".write": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'ntpwm2541@gmail.com' || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).child($cid).val() == true))"
+    },
+    "novelDraftPages": {
+     ".read": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'ntpwm2541@gmail.com' || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).child($cid).val() == true))",
+     ".write": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'ntpwm2541@gmail.com' || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).child($cid).val() == true))"
+    },
+    "novelInbox": {
+     ".read": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'ntpwm2541@gmail.com' || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).child($cid).val() == true))",
+     "donations": {
+      "$id": {
+       ".write": "auth != null && auth.token.firebase.sign_in_provider == 'anonymous' && $cid == 'spw' && !data.exists() && newData.child('status').val() == 'pending'",
+       ".validate": "newData.hasChildren(['amount','method','transferAt','name','at','status']) && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('amount').val() <= 100000 && (newData.child('method').val() == 'promptpay' || newData.child('method').val() == 'truemoney') && newData.child('transferAt').isNumber() && newData.child('name').isString() && newData.child('name').val().length <= 60 && newData.child('at').isNumber() && (newData.child('status').val() == 'pending' || newData.child('status').val() == 'verified' || newData.child('status').val() == 'rejected')",
+       "amount": {
+        ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 100000"
+       },
+       "method": {
+        ".validate": "newData.isString() && (newData.val() == 'promptpay' || newData.val() == 'truemoney')"
+       },
+       "transferAt": {
+        ".validate": "newData.isNumber()"
+       },
+       "name": {
+        ".validate": "newData.isString() && newData.val().length <= 60"
+       },
+       "transactionRef": {
+        ".validate": "newData.isString() && newData.val().length <= 80"
+       },
+       "at": {
+        ".validate": "newData.isNumber()"
+       },
+       "status": {
+        ".validate": "newData.isString() && (newData.val() == 'pending' || newData.val() == 'verified' || newData.val() == 'rejected')"
+       },
+       "$other": {
+        ".validate": false
+       },
+       "reviewedAt": {
+        ".validate": "newData.isNumber()"
+       },
+       "reviewedBy": {
+        ".validate": "newData.isString() && newData.val().length <= 80"
+       },
+       "financeTxId": {
+        ".validate": "newData.isString() && newData.val().length <= 100"
+       }
+      }
+     },
+     "comments": {
+      "$episode": {
+       "$id": {
+        ".write": "auth != null && auth.token.firebase.sign_in_provider == 'anonymous' && $cid == 'spw' && !data.exists() && (!root.child('c').child($cid).child('public').child('novelReader').child('settings').child('commentsEnabled').exists() || root.child('c').child($cid).child('public').child('novelReader').child('settings').child('commentsEnabled').val() == true)",
+        ".validate": "newData.hasChildren(['episodeId','name','text','at','status']) && newData.child('episodeId').isString() && newData.child('episodeId').val().length <= 80 && newData.child('name').isString() && newData.child('name').val().length <= 40 && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 500 && newData.child('at').isNumber() && newData.child('status').val() == 'pending'",
+        "episodeId": {
+         ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "name": {
+         ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "text": {
+         ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500"
+        },
+        "at": {
+         ".validate": "newData.isNumber()"
+        },
+        "status": {
+         ".validate": "newData.val() == 'pending'"
+        },
+        "$other": {
+         ".validate": false
+        }
+       }
+      }
+     },
+     "rateLimit": {
+      "$uid": {
+       ".read": "auth != null && auth.token.firebase.sign_in_provider == 'anonymous' && $cid == 'spw' && auth.uid == $uid",
+       "comment": {
+        ".write": "auth != null && auth.token.firebase.sign_in_provider == 'anonymous' && $cid == 'spw' && auth.uid == $uid && (!data.exists() || now - data.val() > 30000)",
+        ".validate": "newData.isNumber() && newData.val() <= now && newData.val() > now - 20000"
+       },
+       "donation": {
+        ".write": "auth != null && auth.token.firebase.sign_in_provider == 'anonymous' && $cid == 'spw' && auth.uid == $uid && (!data.exists() || now - data.val() > 60000)",
+        ".validate": "newData.isNumber() && newData.val() <= now && newData.val() > now - 20000"
+       },
+       "reaction": {
+        ".write": "auth != null && auth.token.firebase.sign_in_provider == 'anonymous' && $cid == 'spw' && auth.uid == $uid && (!data.exists() || now - data.val() > 2000)",
+        ".validate": "newData.isNumber() && newData.val() <= now && newData.val() > now - 20000"
+       }
+      }
+     }
     }
    }
   },
@@ -624,6 +761,9 @@
   },
   "rulesProbe": {
    "v26": {
+    ".read": true
+   },
+   "v27": {
     ".read": true
    }
   },
