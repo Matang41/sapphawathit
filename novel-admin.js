@@ -42,33 +42,80 @@
   A.NAVS.push({id:'noveladmin',label:'จัดการนิยายภาพ',icon:'grid',order:82,show:()=>A.teacher()&&M.C._club===CLUB});
   function episodeForm(id){
     if(!ready())return;
-    const old=id?(D.drafts||{})[id]:null;if(id&&!old)return toast('ไม่พบตอน');
+    const old=id?(D.drafts||{})[id]:null;
+    if(id&&!old)return toast('ไม่พบตอนที่ต้องการแก้ไข');
+    let requestedStatus='draft';
     const w=modal('<h3>'+(old?'แก้ไขตอน':'เพิ่มตอนใหม่')+'</h3><form class="form">'+
       A.fld('ชื่อตอน','<input class="in" id="na-title" maxlength="120" required value="'+esc(old?.title||'')+'">')+
       A.fld('เลขตอน / ลำดับ','<input class="in" id="na-number" type="number" min="1" value="'+esc(old?.number||Object.keys(D.drafts||{}).length+1)+'">')+
       A.fld('เรื่องย่อ','<textarea class="in" id="na-synopsis" rows="3" maxlength="600">'+esc(old?.synopsis||'')+'</textarea>')+
-      A.fld('ภาพปก URL (https://)','<input class="in" id="na-cover" type="url" value="'+esc(old?.cover||'')+'">')+
+      A.fld('ภาพปก URL (เว้นว่างเพื่อใช้ค่าเริ่มต้นของ EP.1)','<input class="in" id="na-cover" type="url" value="'+esc(old?.cover||'')+'" placeholder="https://… หรือเว้นว่าง">')+
       A.fld('กำหนดเผยแพร่ (เวลาไทย)','<input class="in" id="na-time" type="datetime-local" value="'+dtLocal(old?.publishAt||Date.now())+'" required>')+
-      A.fld('ภาพหน้าตอน (เลือกได้หลายภาพ)','<input class="in" id="na-pages" type="file" accept="image/jpeg,image/png,image/webp" multiple>','สูงสุด 20 หน้าในหนึ่งครั้ง แนะนำไม่เกิน 12–15 หน้าเพื่อควบคุมขนาดข้อมูล')+
-      '<div class="note warn">“บันทึกร่าง” จะไม่เปิดให้สาธารณะเห็น ส่วน “ตั้งเวลาเผยแพร่” จะนำเข้าคิวและเผยแพร่โดยระบบอัตโนมัติเมื่อถึงเวลา (หลังตั้งค่า GitHub Actions Secret และนำระบบขึ้น main แล้ว)</div><div class="row wrap" style="margin-top:14px"><button type="button" class="btn ghost grow" data-close>ยกเลิก</button><button type="submit" class="btn ghost grow" data-status="draft">บันทึกร่าง</button><button type="submit" class="btn gold grow" data-status="scheduled">ตั้งเวลา</button></div></form>',{sticky:true,wide:true});
-    $('form',w).addEventListener('submit',async ev=>{
-      ev.preventDefault();const status=ev.submitter?.dataset.status||'draft',title=$('#na-title',w).value.trim(),synopsis=$('#na-synopsis',w).value.trim(),cover=$('#na-cover',w).value.trim(),publishAt=parseLocal($('#na-time',w).value),number=Number($('#na-number',w).value)||1;
-      if(!title)return toast('กรอกชื่อตอนก่อน');if(!Number.isFinite(publishAt))return toast('กำหนดวันเวลาไม่ถูกต้อง');if(cover&&!/^https:\/\//i.test(cover))return toast('ภาพปกต้องเป็น URL https://');
-      const files=Array.from($('#na-pages',w).files||[]);if(!old&&!files.length)return toast('เลือกภาพอย่างน้อยหนึ่งหน้า');
+      A.fld('ภาพหน้าตอน (เลือกได้หลายภาพ)','<input class="in" id="na-pages" type="file" accept="image/*" multiple>','รองรับ JPG, PNG และ WEBP สูงสุด 20 หน้า ระบบจะย่อ/บีบอัดภาพให้อัตโนมัติ หากไม่เลือกภาพใหม่ ระบบจะเก็บภาพเดิมไว้')+
+      '<div id="na-progress" class="note" style="margin-top:10px">ยังไม่ได้เลือกภาพใหม่</div>'+
+      '<div class="note warn">ฉบับร่างจะยังไม่เปิดให้สาธารณะเห็น ส่วนตั้งเวลาเผยแพร่จะเข้าคิวเมื่อระบบ GitHub Actions พร้อมใช้งาน</div>'+
+      '<div class="row wrap" style="margin-top:14px"><button type="button" class="btn ghost grow" data-close>ยกเลิก</button><button type="submit" class="btn ghost grow" data-status="draft">บันทึกร่าง</button><button type="submit" class="btn gold grow" data-status="scheduled">ตั้งเวลา</button></div></form>',{sticky:true,wide:true});
+    const form=$('form',w),fileInput=$('#na-pages',w),progress=$('#na-progress',w);
+    w.querySelectorAll('button[data-status]').forEach(btn=>btn.addEventListener('click',()=>{requestedStatus=btn.dataset.status;}));
+    fileInput.addEventListener('change',()=>{
+      const files=Array.from(fileInput.files||[]);
+      progress.textContent=files.length?('เลือกแล้ว '+files.length+' ภาพ · '+(files.reduce((n,f)=>n+f.size,0)/1024/1024).toFixed(2)+' MB (จะบีบอัดก่อนบันทึก)'):'ยังไม่ได้เลือกภาพใหม่ · คงภาพเดิมไว้';
+    });
+    form.addEventListener('submit',async ev=>{
+      ev.preventDefault();
+      const status=requestedStatus,title=$('#na-title',w).value.trim(),synopsis=$('#na-synopsis',w).value.trim(),cover=$('#na-cover',w).value.trim(),publishAt=parseLocal($('#na-time',w).value),number=Number($('#na-number',w).value)||1;
+      if(!title)return toast('กรอกชื่อตอนก่อน');
+      if(!Number.isFinite(publishAt))return toast('กำหนดวันเวลาไม่ถูกต้อง');
+      if(cover&&!/^https:\/\//i.test(cover))return toast('ภาพปกต้องเป็น URL https://');
+      const files=Array.from(fileInput.files||[]);
       if(files.length>20)return toast('หนึ่งตอนเลือกภาพได้ไม่เกิน 20 หน้า');
-      const btn=ev.submitter;btn.disabled=true;btn.textContent='กำลังบันทึก…';
+      if(!old&&!files.length)return toast('เลือกภาพหน้าตอนอย่างน้อยหนึ่งภาพ');
+      const submitButtons=Array.from(w.querySelectorAll('button[data-status]'));
+      submitButtons.forEach(btn=>btn.disabled=true);
+      const selectedButton=submitButtons.find(btn=>btn.dataset.status===status);
+      if(selectedButton)selectedButton.textContent='กำลังบันทึก…';
       try{
-        const episodeId=id||fid();let pageCount=old?.pageCount||0;
+        const episodeId=id||M.uid();
+        let pageCount=Number(old?.pageCount)||0;
         if(files.length){
-          const pages={};
-          for(let i=0;i<files.length;i++){const src=await M.fileToImage(files[i],1200,.70);if(src.length>430000)throw new Error('ภาพหน้า '+(i+1)+' ยังมีขนาดใหญ่เกินกำหนด กรุณาลดความละเอียด');pages[String(i+1)]=src;}
-          await set('novelDraftPages/'+episodeId,pages);pageCount=files.length;
+          if(files.some(f=>!/^image\//i.test(f.type)))throw new Error('มีไฟล์ที่ไม่ใช่ภาพ กรุณาเลือก JPG, PNG หรือ WEBP');
+          const pages={};let totalChars=0;
+          for(let i=0;i<files.length;i++){
+            progress.textContent='กำลังย่อภาพหน้า '+(i+1)+'/'+files.length+'…';
+            let src='';
+            const presets=[[1400,.76],[1200,.68],[1000,.60],[850,.52]];
+            for(const [max,q] of presets){
+              try{src=await M.fileToImage(files[i],max,q);}catch(err){throw new Error('อ่านภาพหน้า '+(i+1)+' ไม่ได้ กรุณาแปลงเป็น JPG หรือ PNG แล้วลองใหม่');}
+              if(src.length<=850000)break;
+            }
+            if(!/^data:image\/(jpeg|png);base64,/i.test(src))throw new Error('แปลงภาพหน้า '+(i+1)+' ไม่สำเร็จ');
+            if(src.length>850000)throw new Error('ภาพหน้า '+(i+1)+' ยังใหญ่เกินไป แม้ระบบบีบอัดแล้ว กรุณาลดขนาดภาพก่อนเลือกใหม่');
+            pages[String(i+1)]=src;totalChars+=src.length;
+            if(totalChars>9000000)throw new Error('ภาพรวมทั้งตอนใหญ่เกิน 9 MB กรุณาแบ่งเป็นหลายตอนหรือลดจำนวนภาพ');
+          }
+          progress.textContent='บีบอัดภาพครบแล้ว กำลังบันทึกภาพ '+files.length+' หน้า…';
+          await set('novelDraftPages/'+episodeId,pages);
+          pageCount=files.length;
         }
-        const rec={title,synopsis,cover:cover||null,number,pageCount,publishAt,status,createdAt:old?.createdAt||Date.now(),updatedAt:Date.now(),order:number};
+        if(!pageCount)throw new Error('ไม่พบภาพหน้าตอน หากเป็นการแก้ไข ให้เลือกภาพใหม่อย่างน้อยหนึ่งภาพ');
+        const defaultCover=number===1?'assets/novel/ep1-cover.webp':(old?.cover||null);
+        const rec={title,synopsis,cover:cover||defaultCover,number,pageCount,publishAt,status,createdAt:old?.createdAt||Date.now(),updatedAt:Date.now(),order:number};
+        progress.textContent='บันทึกข้อมูลตอน…';
         await set('novelDrafts/episodes/'+episodeId,rec);
-        if(status!=='published'){await del('public/novelReader/episodes/'+episodeId);await del('public/novelReader/pages/'+episodeId);}
-        toast(status==='scheduled'?'บันทึกเข้าคิวเผยแพร่แล้ว':'บันทึกร่างแล้ว');w.remove();await load();A.rerender();
-      }catch(e){toast('บันทึกไม่สำเร็จ: '+(e.message||e),5000);btn.disabled=false;btn.textContent=status==='draft'?'บันทึกร่าง':'ตั้งเวลา';}
+        if(status!=='published'){
+          await del('public/novelReader/episodes/'+episodeId);
+          await del('public/novelReader/pages/'+episodeId);
+        }
+        progress.textContent='บันทึกเรียบร้อย';
+        toast(status==='scheduled'?'บันทึกเข้าคิวเผยแพร่แล้ว':'บันทึกร่างแล้ว');
+        w.remove();await load();A.rerender();
+      }catch(e){
+        const msg=e&&e.message?e.message:String(e);
+        progress.textContent='บันทึกไม่สำเร็จ: '+msg;
+        toast('บันทึกไม่สำเร็จ: '+msg,7000);
+        submitButtons.forEach(btn=>btn.disabled=false);
+        if(selectedButton)selectedButton.textContent=status==='draft'?'บันทึกร่าง':'ตั้งเวลา';
+      }
     });
   }
   function settingsForm(){
