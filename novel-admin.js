@@ -21,7 +21,7 @@
     ]);
     D.drafts=drafts||{};D.donations=donations||{};D.comments=comments||{};D.settings=settings||{};D.views=views||{};D.reactions=reactions||{};
   }
-  const pendingDonations=()=>Object.entries(D.donations||{}).flatMap(([id,r])=>Object.entries(r||{}).filter(([,v])=>v&&v.status==='pending').map(([key,v])=>({...v,id:key,visitor:id})));
+  const pendingDonations=()=>Object.entries(D.donations||{}).filter(([,v])=>v&&v.status==='pending').map(([id,v])=>({...v,id}));
   const pendingComments=()=>Object.entries(D.comments||{}).flatMap(([episode,r])=>Object.entries(r||{}).filter(([,v])=>v&&v.status==='pending').map(([id,v])=>({...v,id,episode})));
   const viewCount=()=>Object.values(D.views||{}).reduce((n,eps)=>n+Object.values(eps||{}).reduce((m,days)=>m+Object.keys(days||{}).length,0),0);
   const reactionCount=()=>Object.values(D.reactions||{}).reduce((n,eps)=>n+Object.keys(eps||{}).length,0);
