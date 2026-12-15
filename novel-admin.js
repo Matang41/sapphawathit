@@ -36,8 +36,10 @@
     b+='<section class="card"><div class="lb">ความคิดเห็นรอตรวจสอบ ('+comments.length+')</div>'+(comments.map(c=>'<div class="mrow"><span class="grow"><b>'+esc(c.name||'ผู้สนับสนุน')+'</b><span class="muted">'+esc(c.text||'')+'</span></span><button class="btn sm" data-act="novelCommentOpen" data-id="'+esc(c.id)+'" data-episode="'+esc(c.episode)+'">ตรวจสอบ</button></div>').join('')||'<div class="empty">ไม่มีความคิดเห็นค้างตรวจ</div>')+'</section>';
     return{title:'จัดการนิยายภาพ',body:b};
   }
+  A.V.novelreader=()=>({title:'คลังนิยายภาพ',body:'<section class="card"><div class="lb">ห้องอ่านนิยายภาพสรรพวาทิต</div><p>อ่านเรื่องราวและผลงานสร้างสรรค์ของชมรมสรรพวาทิตได้โดยไม่ต้องเข้าสู่ระบบ Google</p><a class="btn gold" href="novel.html" target="_blank" rel="noopener">เปิดห้องอ่านนิยายภาพ</a></section>'});
   A.V.noveladmin=render;
-  A.NAVS.push({id:'noveladmin',label:'ห้องอ่านนิยายภาพ',icon:'grid',order:82,show:()=>A.teacher()&&M.C._club===CLUB});
+  A.NAVS.push({id:'novelreader',label:'นิยายภาพ',icon:'grid',order:75,show:()=>M.C._club===CLUB});
+  A.NAVS.push({id:'noveladmin',label:'จัดการนิยายภาพ',icon:'grid',order:82,show:()=>A.teacher()&&M.C._club===CLUB});
   function episodeForm(id){
     if(!ready())return;
     const old=id?(D.drafts||{})[id]:null;if(id&&!old)return toast('ไม่พบตอน');
