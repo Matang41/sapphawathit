@@ -681,6 +681,23 @@
         }
        }
       }
+     },
+     "rateLimit": {
+      "$uid": {
+       ".read": "auth != null && auth.token.firebase.sign_in_provider == 'anonymous' && $cid == 'spw' && auth.uid == $uid",
+       "comment": {
+        ".write": "auth != null && auth.token.firebase.sign_in_provider == 'anonymous' && $cid == 'spw' && auth.uid == $uid && (!data.exists() || now - data.val() > 30000)",
+        ".validate": "newData.isNumber() && newData.val() <= now && newData.val() > now - 20000"
+       },
+       "donation": {
+        ".write": "auth != null && auth.token.firebase.sign_in_provider == 'anonymous' && $cid == 'spw' && auth.uid == $uid && (!data.exists() || now - data.val() > 60000)",
+        ".validate": "newData.isNumber() && newData.val() <= now && newData.val() > now - 20000"
+       },
+       "reaction": {
+        ".write": "auth != null && auth.token.firebase.sign_in_provider == 'anonymous' && $cid == 'spw' && auth.uid == $uid && (!data.exists() || now - data.val() > 2000)",
+        ".validate": "newData.isNumber() && newData.val() <= now && newData.val() > now - 20000"
+       }
+      }
      }
     }
    }
