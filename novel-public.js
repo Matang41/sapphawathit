@@ -13,6 +13,13 @@
   const ref = p => db.ref(p);
   const path = (...p) => BASE + '/' + p.join('/');
   const val = async p => (await ref(p).once('value')).val();
+  async function throttle(action,cooldown){
+    if(!visitor)throw new Error('ระบบยืนยันผู้เยี่ยมชมยังไม่พร้อม');
+    const result=await ref(INBOX+'/rateLimit/'+visitor+'/'+action).transaction(last=>{
+      const now=Date.now();if(last&&now-last<cooldown)return;return now;
+    });
+    if(!result.committed)throw new Error('ส่งรายการถี่เกินไป กรุณารอสักครู่แล้วลองใหม่');
+  }
   const safeImage = url => { const v=String(url||''); return /^https:\/\//i.test(v) ? esc(v) : (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(v) ? v : ''); };
   function showError(msg){root.innerHTML='<div class="nr-empty">'+esc(msg)+'</div>';}
   function pageShell(){
@@ -52,14 +59,14 @@
   async function sendReaction(emoji){
     if(!visitor||!current||settings.reactionsEnabled===false)return;
     const p=path('reactions',current.id,visitor);
-    try{const old=await val(p);if(old&&old.emoji===emoji)await ref(p).remove();else await ref(p).set({emoji,at:firebase.database.ServerValue.TIMESTAMP});current.reactions=await val(path('reactions',current.id))||{};renderEpisode();}
+    try{await throttle('reaction',2000);const old=await val(p);if(old&&old.emoji===emoji)await ref(p).remove();else await ref(p).set({emoji,at:firebase.database.ServerValue.TIMESTAMP});current.reactions=await val(path('reactions',current.id))||{};renderEpisode();}
     catch(e){alert('ส่งปฏิกิริยาไม่สำเร็จ: '+(e.message||e));}
   }
   async function sendComment(ev){
     ev.preventDefault();if(!visitor||!current||settings.commentsEnabled===false)return;
     const name=clean(document.getElementById('nr-comment-name').value).slice(0,40)||'ผู้สนับสนุน',text=clean(document.getElementById('nr-comment-text').value).slice(0,500);
     if(!text)return;
-    try{const key=ref(INBOX+'/comments/'+current.id).push().key;await ref(INBOX+'/comments/'+current.id+'/'+key).set({episodeId:current.id,name,text,at:firebase.database.ServerValue.TIMESTAMP,status:'pending'});alert('ส่งความคิดเห็นแล้ว ขอบคุณที่ร่วมแบ่งปันความรู้สึก ความคิดเห็นจะแสดงหลังผู้ดูแลตรวจสอบ');document.getElementById('nr-comment-text').value='';}
+    try{await throttle('comment',30000);const key=ref(INBOX+'/comments/'+current.id).push().key;await ref(INBOX+'/comments/'+current.id+'/'+key).set({episodeId:current.id,name,text,at:firebase.database.ServerValue.TIMESTAMP,status:'pending'});alert('ส่งความคิดเห็นแล้ว ขอบคุณที่ร่วมแบ่งปันความรู้สึก ความคิดเห็นจะแสดงหลังผู้ดูแลตรวจสอบ');document.getElementById('nr-comment-text').value='';}
     catch(e){alert('ส่งความคิดเห็นไม่สำเร็จ: '+(e.message||e));}
   }
   function donationForm(){
@@ -75,7 +82,7 @@
       const amount=Number(document.getElementById('nr-amount').value),method=document.getElementById('nr-method').value,transferAt=new Date(document.getElementById('nr-transfer-at').value).getTime();
       const name=clean(document.getElementById('nr-name').value).slice(0,60),transactionRef=clean(document.getElementById('nr-ref').value).slice(0,80);
       if(!(amount>0&&amount<=100000&&Number.isFinite(transferAt)))throw new Error('ตรวจสอบจำนวนเงินและวันเวลาอีกครั้ง');
-      const key=ref(INBOX+'/donations').push().key;
+      await throttle('donation',60000);const key=ref(INBOX+'/donations').push().key;
       await ref(INBOX+'/donations/'+key).set({amount,method,transferAt,name:name||'ไม่ประสงค์ออกนาม',transactionRef,at:firebase.database.ServerValue.TIMESTAMP,status:'pending'});
       form.innerHTML='<div class="nr-alert">ส่งแจ้งรายการเรียบร้อยแล้ว ขอบคุณที่สนับสนุนชมรมสรรพวาทิต รายการจะถูกนับเป็นยอดบริจาคเมื่อผู้ดูแลตรวจสอบและยืนยันแล้วเท่านั้น</div>';
     }catch(e){alert('ส่งรายการไม่สำเร็จ: '+(e.message||e));btn.disabled=false;}
