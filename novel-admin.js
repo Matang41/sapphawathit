@@ -266,7 +266,7 @@
       A.fld('ภาพหน้าตอน (เลือกได้หลายภาพ)','<input class="in" id="na-pages" type="file" accept="image/*" multiple>','สูงสุด 20 หน้า · คงสัดส่วนและรายละเอียดภาพ · บีบอัดเป็น WebP คุณภาพสูง · บันทึกทีละหน้าเพื่อป้องกันการส่งข้อมูลก้อนใหญ่ หากไม่เลือกภาพใหม่จะเก็บภาพเดิม')+
       '<div id="na-progress" class="note" style="margin-top:10px">ยังไม่ได้เลือกภาพใหม่</div>'+
       '<div class="note">ภาพจะเก็บความละเอียดเดิมเท่าที่ขนาดไฟล์รองรับ โดยไม่ย่อเหลือ 1,400 พิกเซลเหมือนระบบเดิม · สูงสุดประมาณ 1.6 MB ต่อหน้า</div>'+
-      '<div class="note warn">ฉบับร่างจะไม่แสดงสาธารณะ · ตั้งเวลาและเผยแพร่ทันทีใช้ระบบ GitHub Actions ซึ่งต้องตั้งค่า Secrets เชื่อม Firebase ให้ครบก่อน</div>'+
+      '<div class="note">เผยแพร่ทันที: ระบบจะอัปโหลดภาพและเผยแพร่ตรงผ่านบัญชีครู · ตั้งเวลา: ระบบจะเผยแพร่เมื่อถึงกำหนดโดย Workflow หรือเมื่อครูเปิดหน้าจัดการ</div>'+
       '<div class="row wrap" style="margin-top:14px"><button type="button" class="btn ghost grow" data-close>ยกเลิก</button><button type="submit" class="btn ghost grow" data-status="draft">บันทึกร่าง</button><button type="submit" class="btn ghost grow" data-status="scheduled">ตั้งเวลา</button><button type="submit" class="btn gold grow" data-status="now">เผยแพร่ทันที</button></div></form>',{sticky:true,wide:true});
     const form=$('form',w),fileInput=$('#na-pages',w),progress=$('#na-progress',w);
     w.querySelectorAll('button[data-status]').forEach(btn=>btn.addEventListener('click',()=>{requestedStatus=btn.dataset.status;}));
@@ -346,9 +346,12 @@
         toast(status==='now'?'เผยแพร่ตอนสำเร็จแล้ว':nextStatus==='scheduled'?'บันทึกเข้าคิวแล้ว · ระบบจะเผยแพร่เมื่อถึงกำหนด':'บันทึกร่างเรียบร้อย');
         w.remove();await load();A.rerender();
       }catch(e){
-        if(newVersion&&!draftSaved){try{await del('novelDraftPages/'+activeEpisodeId+'/'+newVersion);}catch(cleanError){}}
         const msg=e&&e.message?e.message:String(e);
-        progress.textContent='บันทึกไม่สำเร็จ: '+msg;
+        if(draftSaved&&status==='now'){
+          try{await upd('novelDrafts/episodes/'+activeEpisodeId,{status:'scheduled',publishStatus:'error',publishError:msg.slice(0,300),publishAt:Date.now(),lastPublishAttemptAt:Date.now()});}catch(markError){console.error('Cannot save publish error state',markError);}
+        }
+        if(newVersion&&!draftSaved){try{await del('novelDraftPages/'+activeEpisodeId+'/'+newVersion);}catch(cleanError){}}
+        progress.textContent=(draftSaved?'บันทึกภาพแล้ว แต่เผยแพร่ไม่สำเร็จ: ':'บันทึกไม่สำเร็จ: ')+msg;
         toast('บันทึกไม่สำเร็จ: '+msg,8000);
         buttons.forEach(btn=>btn.disabled=false);
         if(selected)selected.textContent=status==='draft'?'บันทึกร่าง':status==='now'?'เผยแพร่ทันที':'ตั้งเวลา';
@@ -588,7 +591,11 @@
         await upd('novelDrafts/episodes/'+d.id,{status:'publishing',publishStatus:'processing',publishError:null,publishAt:Date.now(),updatedAt:Date.now()});
         await publishEpisodeNow(d.id,{...ep,status:'publishing'});
         toast('เผยแพร่ตอนสำเร็จแล้ว');await load();A.rerender();
-      }catch(e){toast('เผยแพร่ไม่สำเร็จ: '+(e.message||e),10000);await load().catch(()=>{});A.rerender();}
+      }catch(e){
+        const message=String(e&&e.message||e).slice(0,300);
+        try{await upd('novelDrafts/episodes/'+d.id,{status:'scheduled',publishStatus:'error',publishError:message,lastPublishAttemptAt:Date.now()});}catch(markError){}
+        toast('เผยแพร่ไม่สำเร็จ: '+message,10000);await load().catch(()=>{});A.rerender();
+      }
     }
   });
 })();
