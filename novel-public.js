@@ -148,7 +148,8 @@
     const e=episodes[eid];if(!e||e.status!=='published'||(+e.publishedAt||0)>Date.now()){location.hash='#library';return;}
     current={...e,id:eid};root.innerHTML='<div class="nr-loading"><span class="nr-spinner"></span>กำลังโหลดตอน…</div>';
     try{
-      const [pages,reactions,comments]=await Promise.all([val(path('pages',eid)),settings.reactionsEnabled===false?Promise.resolve(null):val(path('reactions',eid)),settings.commentsEnabled===false?Promise.resolve(null):val(path('comments',eid))]);
+      const pagesPath=e.pageVersion?path('pages',eid,e.pageVersion):path('pages',eid);
+      const [pages,reactions,comments]=await Promise.all([val(pagesPath),settings.reactionsEnabled===false?Promise.resolve(null):val(path('reactions',eid)),settings.commentsEnabled===false?Promise.resolve(null):val(path('comments',eid))]);
       if(!pages)throw new Error('ตอนนี้ยังไม่มีภาพให้อ่าน');
       current.pages=Object.keys(pages).sort((a,b)=>Number(a)-Number(b)).map(k=>pages[k]);current.reactions=reactions||{};current.comments=comments||{};
       if(visitor)ref(path('views',eid,dayKey(),visitor)).set(true).catch(()=>{});
