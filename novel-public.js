@@ -54,7 +54,13 @@
     }));
   }
   function tagsForEpisode(e){
-    return Array.isArray(e&&e.hashtags)?e.hashtags.map(x=>String(x||'').replace(/^#+/,'').trim()).filter(x=>/^[\\u0E00-\\u0E7F\\w-]{1,40}$/.test(x)).slice(0,12):[];
+    return Array.isArray(e&&e.hashtags)?e.hashtags.map(x=>String(x||'').replace(/^#+/,'').trim()).filter(x=>{
+      const chars=Array.from(x);
+      return chars.length>0&&chars.length<=40&&chars.every(ch=>{
+        const cp=ch.codePointAt(0);
+        return (cp>=0x0E00&&cp<=0x0E7F)||/[A-Za-z0-9_-]/.test(ch);
+      });
+    }).slice(0,12):[];
   }
   function categoryForEpisode(e){
     return String(e&&e.category||'ยังไม่จัดหมวดหมู่').trim().slice(0,60)||'ยังไม่จัดหมวดหมู่';

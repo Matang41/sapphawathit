@@ -74,7 +74,14 @@ for (const [id, episode] of Object.entries(drafts)) {
     const category = String(episode.category || "").trim().slice(0, 60);
     const rawHashtags = Array.isArray(episode.hashtags) ? episode.hashtags : [];
     const hashtags = [...new Set(rawHashtags.map(tag => String(tag || "").replace(/^#+/, "").trim())
-      .filter(tag => /^[\\u0E00-\\u0E7F\\w-]{1,40}$/.test(tag)))].slice(0, 12);
+      .filter(tag => {
+        const chars = Array.from(tag);
+        return chars.length > 0 && chars.length <= 40 &&
+          chars.every(ch => {
+            const cp = ch.codePointAt(0);
+            return (cp >= 0x0E00 && cp <= 0x0E7F) || /[A-Za-z0-9_-]/.test(ch);
+          });
+      }))].slice(0, 12);
 
     const publicEpisode = {
       title: String(episode.title || "").slice(0, 120),

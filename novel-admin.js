@@ -141,8 +141,8 @@
       const number=Number($('#na-number',w).value)||1;
       const youtubeInput=$('#na-youtube',w).value.trim(),youtubeVideoId=youtubeInput?parseYoutubeId(youtubeInput):null;
       const category=$('#na-category',w).value.trim().slice(0,60);
-      const rawHashtags=$('#na-hashtags',w).value.split(/[\\s,]+/).map(x=>x.replace(/^#+/,'').trim()).filter(Boolean);
-      if(rawHashtags.some(x=>! /^[\\u0E00-\\u0E7F\\w-]{1,40}$/.test(x)))return toast('แฮชแท็กใช้ตัวอักษรไทย/อังกฤษ ตัวเลข ขีดกลาง หรือ _ เท่านั้น');
+      const rawHashtags=$('#na-hashtags',w).value.split(/[ ,]+/).map(x=>x.replace(/^#+/,'').trim()).filter(Boolean);
+      if(rawHashtags.some(x=>{const chars=Array.from(x);return chars.length>40||!chars.every(ch=>{const cp=ch.codePointAt(0);return (cp>=0x0E00&&cp<=0x0E7F)||/[A-Za-z0-9_-]/.test(ch);});}))return toast('แฮชแท็กใช้ตัวอักษรไทย/อังกฤษ ตัวเลข ขีดกลาง หรือ _ เท่านั้น');
       const hashtags=[...new Set(rawHashtags)].slice(0,12);
       const youtubeAutoplay=$('#na-autoplay',w).checked;
       if(!title)return toast('กรอกชื่อตอนก่อน');
@@ -151,7 +151,7 @@
       if(youtubeInput&&!youtubeVideoId)return toast('ลิงก์ YouTube ไม่ถูกต้อง กรุณาวางลิงก์วิดีโอหรือรหัส YouTube 11 ตัวอักษร');
       const files=Array.from(fileInput.files||[]);
       if(files.length>20)return toast('หนึ่งตอนเลือกภาพได้ไม่เกิน 20 หน้า');
-      if(files.some(f=>!/^image\\//i.test(f.type)))return toast('เลือกเฉพาะไฟล์ภาพเท่านั้น');
+      if(files.some(f=>!String(f.type||'').startsWith('image/')))return toast('เลือกเฉพาะไฟล์ภาพเท่านั้น');
       if(files.some(f=>f.size>25*1024*1024))return toast('ไฟล์ต้นฉบับต้องไม่เกิน 25 MB ต่อภาพ');
       if(!old&&!files.length)return toast('เลือกภาพหน้าตอนอย่างน้อยหนึ่งภาพ');
       const buttons=Array.from(w.querySelectorAll('button[data-status]'));
@@ -256,7 +256,7 @@
       try{
         const image=file.files&&file.files[0];let imageId=old?.imageId||null;
         if(image){
-          if(!/^image\\//i.test(image.type))throw new Error('กรุณาเลือกไฟล์ภาพจาก Photos');
+          if(!String(image.type||'').startsWith('image/'))throw new Error('กรุณาเลือกไฟล์ภาพจาก Photos');
           const optimized=await encodeNovelImage(image);
           status.textContent='กำลังบันทึกภาพ '+optimized.width+' × '+optimized.height+' px…';
           await set('public/novelReader/featuredImages/'+cardId,optimized.data);imageId=cardId;
