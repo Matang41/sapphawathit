@@ -112,6 +112,49 @@
       throw new Error('ไฟล์ยังใหญ่เกิน 8 MB หลังปรับคุณภาพ กรุณาส่งออกภาพในขนาดไม่เกิน 4,800 px หรือ JPEG/WEBP');
     }finally{if(closeSource&&source&&source.close)source.close();}
   }
+  // Episode-page encoder: store each page as one reasonably sized RTDB value.
+  // Separate from encodeFeaturedImage, which supports larger, chunked posters.
+  async function encodeNovelImage(file){
+    let source=null,width=0,height=0,closeSource=false;
+    if(typeof createImageBitmap==='function'){
+      try{source=await createImageBitmap(file);width=source.width;height=source.height;closeSource=true;}catch(e){}
+    }
+    if(!source){
+      const url=URL.createObjectURL(file);
+      try{
+        source=await new Promise((resolve,reject)=>{
+          const img=new Image();
+          img.onload=()=>resolve(img);
+          img.onerror=()=>reject(new Error('อ่านภาพหน้าตอนไม่ได้ กรุณาบันทึกเป็น JPG, PNG หรือ WEBP แล้วลองใหม่'));
+          img.src=url;
+        });
+        width=source.naturalWidth;height=source.naturalHeight;
+      }finally{URL.revokeObjectURL(url);}
+    }
+    try{
+      if(!width||!height)throw new Error('ภาพไม่มีขนาดที่อ่านได้');
+      if(width*height>40000000)throw new Error('ภาพหน้าตอนมีขนาดเกิน 40 ล้านพิกเซล');
+      const presets=[{edge:2600,q:.88},{edge:2400,q:.84},{edge:2200,q:.80},{edge:2000,q:.76},{edge:1800,q:.72},{edge:1600,q:.68}];
+      for(const preset of presets){
+        const scale=Math.min(1,preset.edge/Math.max(width,height),Math.sqrt(18000000/(width*height)));
+        const outW=Math.max(1,Math.round(width*scale)),outH=Math.max(1,Math.round(height*scale));
+        const canvas=document.createElement('canvas');canvas.width=outW;canvas.height=outH;
+        const ctx=canvas.getContext('2d',{alpha:true});
+        if(!ctx)throw new Error('เบราว์เซอร์สร้างพื้นที่แปลงภาพไม่ได้');
+        ctx.drawImage(source,0,0,outW,outH);
+        let data=canvas.toDataURL('image/webp',preset.q);
+        if(!data.startsWith('data:image/webp;base64,')){
+          const jpg=document.createElement('canvas');jpg.width=outW;jpg.height=outH;
+          const jctx=jpg.getContext('2d');
+          if(!jctx)throw new Error('เบราว์เซอร์สร้างภาพ JPEG ไม่ได้');
+          jctx.fillStyle='#fff';jctx.fillRect(0,0,outW,outH);jctx.drawImage(source,0,0,outW,outH);
+          data=jpg.toDataURL('image/jpeg',preset.q);
+        }
+        if(data.length<=2200000)return {data,width:outW,height:outH,format:data.startsWith('data:image/webp')?'WebP':'JPEG'};
+      }
+      throw new Error('ภาพหน้าตอนยังใหญ่เกิน 1.6 MB หลังบีบอัด กรุณาลดขนาดภาพต้นฉบับ');
+    }finally{if(closeSource&&source&&source.close)source.close();}
+  }
   async function uploadFeaturedImage(imageId,encoded,onProgress){
     const base='public/novelReader/featuredImages/'+imageId,header=encoded.data.slice(0,encoded.data.indexOf(',')+1);
     const payload=encoded.data.slice(header.length),chunkSize=240000,total=Math.ceil(payload.length/chunkSize);
