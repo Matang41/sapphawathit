@@ -38,6 +38,11 @@
     const youtubeVideoId=String(ep.youtubeVideoId||'').trim();
     if(youtubeVideoId&&!/^[A-Za-z0-9_-]{11}$/.test(youtubeVideoId))throw new Error('รหัสเพลง YouTube ไม่ถูกต้อง');
     const category=String(ep.category||'').trim().slice(0,60);
+    const seriesId=String(ep.seriesId||'').trim().replace(/[^a-z0-9_-]/gi,'').slice(0,100);
+    const seriesTitle=String(ep.seriesTitle||'').trim().slice(0,120);
+    const continuity=['ongoing','scheduled','final'].includes(ep.continuity)?ep.continuity:'ongoing';
+    const nextEpisodeAt=continuity==='scheduled'&&Number.isFinite(Number(ep.nextEpisodeAt))&&Number(ep.nextEpisodeAt)>0?Number(ep.nextEpisodeAt):null;
+    const nextEpisodeTitle=continuity==='scheduled'?String(ep.nextEpisodeTitle||'').trim().slice(0,120):'';
     const hashtags=[...new Set((Array.isArray(ep.hashtags)?ep.hashtags:[]).map(x=>String(x||'').replace(/^#+/,'').trim()).filter(x=>{
       const chars=Array.from(x);
       return chars.length>0&&chars.length<=40&&chars.every(ch=>{const cp=ch.codePointAt(0);return(cp>=0x0E00&&cp<=0x0E7F)||/[A-Za-z0-9_-]/.test(ch);});
@@ -46,8 +51,10 @@
       title:String(ep.title||'').slice(0,120), synopsis:String(ep.synopsis||'').slice(0,600),
       cover, number:Number(ep.number)||1, pageCount, pageVersion,
       youtubeVideoId:youtubeVideoId||null, youtubeAutoplay:ep.youtubeAutoplay!==false,
-      category:category||'ยังไม่จัดหมวดหมู่', hashtags, status:'published',
-      publishedAt, order:Number(ep.order)||Number(ep.number)||1
+      category:category||'ยังไม่จัดหมวดหมู่', hashtags,
+      seriesId:seriesId||null,seriesTitle:seriesTitle||null,continuity,
+      nextEpisodeAt,nextEpisodeTitle:nextEpisodeTitle||null,
+      status:'published',publishedAt,order:Number(ep.order)||Number(ep.number)||1
     };
   }
   async function publishEpisodeNow(id,episode){
@@ -112,7 +119,7 @@
       const state=e.status==='published'?'เผยแพร่แล้ว':e.status==='scheduled'?'อยู่ในคิวเผยแพร่':e.status==='publishing'?'กำลังเผยแพร่':'ฉบับร่าง';
       const publishIssue=e.publishStatus==='error'?'<div class="note warn" style="margin-top:6px">เผยแพร่ไม่สำเร็จ: '+esc(e.publishError||'ไม่ทราบสาเหตุ')+'</div>':'';
       const publishHint=e.status==='scheduled'&&e.publishStatus!=='error'?'<div class="muted">ระบบจะตรวจและเผยแพร่เมื่อถึงกำหนด เมื่อครูเปิดหน้าจัดการ หรือเมื่อ Workflow ทำงาน</div>':'';
-      return '<div class="mrow" style="align-items:flex-start"><span class="grow"><b>'+esc(e.title||'ไม่ระบุชื่อ')+'</b><span class="muted">'+state+' · '+(e.publishAt?dateTH(e.publishAt):'ไม่กำหนดเวลา')+' · '+(e.pageCount||0)+' หน้า'+(e.youtubeVideoId?' · มีเพลง YouTube':'')+'</span>'+publishHint+publishIssue+'</span><div class="row wrap"><button class="btn sm ghost" data-act="novelEdit" data-id="'+esc(e.id)+'">แก้ไข</button>'+(e.status==='published'?'<button class="btn sm ghost" data-act="novelUnpublish" data-id="'+esc(e.id)+'">ถอนเผยแพร่</button>':'')+(e.status==='scheduled'?'<button class="btn sm ghost" data-act="novelRetryPublish" data-id="'+esc(e.id)+'">ส่งเข้าคิวใหม่</button>':'')+'<button class="btn sm danger" data-act="novelDelete" data-id="'+esc(e.id)+'">ลบ</button></div></div>';
+      return '<div class="mrow" style="align-items:flex-start"><span class="grow"><b>'+esc(e.title||'ไม่ระบุชื่อ')+'</b><span class="muted">'+state+(e.seriesTitle?' · '+esc(e.seriesTitle)+' · EP.'+esc(e.number||'—'):'')+' · '+(e.publishAt?dateTH(e.publishAt):'ไม่กำหนดเวลา')+' · '+(e.pageCount||0)+' หน้า'+(e.youtubeVideoId?' · มีเพลง YouTube':'')+'</span>'+publishHint+publishIssue+'</span><div class="row wrap"><button class="btn sm ghost" data-act="novelEdit" data-id="'+esc(e.id)+'">แก้ไข</button>'+(e.status==='published'?'<button class="btn sm ghost" data-act="novelUnpublish" data-id="'+esc(e.id)+'">ถอนเผยแพร่</button>':'')+(e.status==='scheduled'?'<button class="btn sm ghost" data-act="novelRetryPublish" data-id="'+esc(e.id)+'">ส่งเข้าคิวใหม่</button>':'')+'<button class="btn sm danger" data-act="novelDelete" data-id="'+esc(e.id)+'">ลบ</button></div></div>';
     }).join('')||'<div class="empty">ยังไม่มีตอน</div>')+'</section>';
     b+='<section class="card"><div class="lb">แจ้งบริจาครอตรวจสอบ ('+donations.length+')</div>'+(donations.map(d=>'<div class="mrow"><span class="grow"><b>'+money(d.amount)+' บาท · '+esc(d.method==='promptpay'?'พร้อมเพย์':'TrueMoney')+'</b><span class="muted">'+esc(d.name||'ไม่ประสงค์ออกนาม')+' · '+dateTH(d.transferAt)+'</span></span><button class="btn sm" data-act="novelDonationOpen" data-id="'+esc(d.id)+'">ตรวจสอบ</button></div>').join('')||'<div class="empty">ไม่มีรายการค้างตรวจ</div>')+'</section>';
     b+='<section class="card"><div class="lb">ความคิดเห็นรอตรวจสอบ ('+comments.length+')</div>'+(comments.map(c=>'<div class="mrow"><span class="grow"><b>'+esc(c.name||'ผู้สนับสนุน')+'</b><span class="muted">'+esc(c.text||'')+'</span></span><button class="btn sm" data-act="novelCommentOpen" data-id="'+esc(c.id)+'" data-episode="'+esc(c.episode)+'">ตรวจสอบ</button></div>').join('')||'<div class="empty">ไม่มีความคิดเห็นค้างตรวจ</div>')+'</section>';
@@ -250,12 +257,21 @@
     if(!ready())return;
     const old=id?(D.drafts||{})[id]:null;
     if(id&&!old)return toast('ไม่พบตอนที่ต้องการแก้ไข');
+    const seriesMap=new Map();
+    Object.values(D.drafts||{}).forEach(ep=>{const sid=String(ep&&ep.seriesId||'').trim();if(sid&&!seriesMap.has(sid))seriesMap.set(sid,String(ep.seriesTitle||ep.title||'เรื่องไม่ระบุชื่อ'));});
+    const selectedSeriesId=String(old?.seriesId||'__new__');
+    const seriesSelectHTML='<select class="in" id="na-series-select"><option value="__new__" '+(selectedSeriesId==='__new__'?'selected':'')+'>สร้างเรื่องใหม่</option>'+Array.from(seriesMap.entries()).map(([sid,title])=>'<option value="'+esc(sid)+'" data-title="'+esc(title)+'" '+(sid===selectedSeriesId?'selected':'')+'>'+esc(title)+'</option>').join('')+'</select>';
+    const continuityValue=['ongoing','scheduled','final'].includes(old?.continuity)?old.continuity:(old?.nextEpisodeAt?'scheduled':'ongoing');
     let requestedStatus='draft';
     const oldYoutube=old?.youtubeVideoId?'https://youtu.be/'+old.youtubeVideoId:'';
     const oldHashtags=(Array.isArray(old?.hashtags)?old.hashtags:[]).map(x=>'#'+String(x).replace(/^#+/,'')).join(' ')||'#รักวุ่นวายนายสรรพวาทิต';
     const w=modal('<h3>'+(old?'แก้ไขตอน':'เพิ่มตอนใหม่')+'</h3><form class="form">'+
       A.fld('ชื่อตอน','<input class="in" id="na-title" maxlength="120" required value="'+esc(old?.title||'')+'">')+
-      A.fld('เลขตอน / ลำดับ','<input class="in" id="na-number" type="number" min="1" value="'+esc(old?.number||Object.keys(D.drafts||{}).length+1)+'">')+
+      A.fld('เลขตอน / ลำดับ','<input class="in" id="na-number" type="number" min="1" step="1" value="'+esc(old?.number||1)+'">','เลขตอนจะเรียงภายในเรื่องที่เลือก')+
+      A.fld('เรื่อง / ชุดนิยาย',seriesSelectHTML,'เลือกเรื่องเดิมเพื่อเชื่อมตอนเข้าด้วยกัน หรือสร้างเรื่องใหม่ · ระบบจะเชื่อมเฉพาะตอนที่มีรหัสเรื่องเดียวกัน')+
+      A.fld('ชื่อเรื่องหลัก','<input class="in" id="na-series-title" maxlength="120" value="'+esc(old?.seriesTitle||'')+'" '+(old?.seriesId?'readonly':'')+' placeholder="เช่น รักวุ่นวายนายสรรพวาทิต">','ชื่อเรื่องที่ใช้แสดงกับทุกตอนในชุดนี้')+
+      A.fld('สถานะหลังจบตอนนี้','<select class="in" id="na-continuity"><option value="ongoing" '+(continuityValue==='ongoing'?'selected':'')+'>ยังมีตอนต่อไป · กำลังจัดทำ</option><option value="scheduled" '+(continuityValue==='scheduled'?'selected':'')+'>กำหนดวันเผยแพร่ตอนถัดไปแล้ว</option><option value="final" '+(continuityValue==='final'?'selected':'')+'>ตอนนี้เป็นตอนสุดท้าย · จบบริบูรณ์</option></select>','ใช้กำหนดข้อความท้ายตอน หากมีตอนถัดไปเผยแพร่แล้ว ระบบจะแสดงปุ่มอ่านตอนถัดไปก่อนสถานะนี้')+
+      '<div id="na-next-schedule" '+(continuityValue==='scheduled'?'':'hidden')+'>'+A.fld('วันและเวลาเผยแพร่ตอนถัดไป (เวลาไทย)','<input class="in" id="na-next-time" type="datetime-local" value="'+dtLocal(old?.nextEpisodeAt||null)+'">')+A.fld('ชื่อตอนถัดไป (ไม่บังคับ)','<input class="in" id="na-next-title" maxlength="120" value="'+esc(old?.nextEpisodeTitle||'')+'" placeholder="ชื่อ EP. ถัดไปถ้าต้องการแสดง">')+'</div>'+
       A.fld('เรื่องย่อ','<textarea class="in" id="na-synopsis" rows="3" maxlength="600">'+esc(old?.synopsis||'')+'</textarea>')+
       A.fld('หมวดหมู่เรื่อง','<input class="in" id="na-category" maxlength="60" value="'+esc(old?.category||'')+'" placeholder="เช่น โรแมนติก, ชีวิตในชมรม, มิตรภาพ">','ตอนที่อยู่หมวดหมู่เดียวกันจะแสดงรวมเป็นกลุ่มในคลังนิยายภาพ')+
       A.fld('แฮชแท็ก','<input class="in" id="na-hashtags" maxlength="300" value="'+esc(oldHashtags)+'" placeholder="#รักวุ่นวายนายสรรพวาทิต #ดนตรีไทย #BL">','ใส่ # นำหน้าแต่ละคำ คั่นด้วยเว้นวรรคหรือจุลภาคได้ สูงสุด 12 แท็ก ผู้อ่านกดแท็กเพื่อค้นหาเรื่องที่เกี่ยวข้อง')+
@@ -269,6 +285,12 @@
       '<div class="note">เผยแพร่ทันที: ระบบจะอัปโหลดภาพและเผยแพร่ตรงผ่านบัญชีครู · ตั้งเวลา: ระบบจะเผยแพร่เมื่อถึงกำหนดโดย Workflow หรือเมื่อครูเปิดหน้าจัดการ</div>'+
       '<div class="row wrap" style="margin-top:14px"><button type="button" class="btn ghost grow" data-close>ยกเลิก</button><button type="submit" class="btn ghost grow" data-status="draft">บันทึกร่าง</button><button type="submit" class="btn ghost grow" data-status="scheduled">ตั้งเวลา</button><button type="submit" class="btn gold grow" data-status="now">เผยแพร่ทันที</button></div></form>',{sticky:true,wide:true});
     const form=$('form',w),fileInput=$('#na-pages',w),progress=$('#na-progress',w);
+    const seriesSelect=$('#na-series-select',w),seriesTitleInput=$('#na-series-title',w),continuitySelect=$('#na-continuity',w),nextSchedule=$('#na-next-schedule',w);
+    function syncSeriesFields(){const opt=seriesSelect.options[seriesSelect.selectedIndex];const isNew=seriesSelect.value==='__new__';seriesTitleInput.readOnly=!isNew;if(!isNew)seriesTitleInput.value=opt?.dataset.title||'';}
+    function syncNextSchedule(){nextSchedule.hidden=continuitySelect.value!=='scheduled';}
+    seriesSelect.addEventListener('change',()=>{syncSeriesFields();if(seriesSelect.value==='__new__'){if(!old)$('#na-number',w).value='1';}else if(seriesSelect.value!==String(old?.seriesId||'')){const nums=Object.values(D.drafts||{}).filter(ep=>ep&&String(ep.seriesId||'')===seriesSelect.value).map(ep=>Number(ep.number)||0);$('#na-number',w).value=String(Math.max(0,...nums)+1);}});
+    continuitySelect.addEventListener('change',syncNextSchedule);
+    syncSeriesFields();syncNextSchedule();
     w.querySelectorAll('button[data-status]').forEach(btn=>btn.addEventListener('click',()=>{requestedStatus=btn.dataset.status;}));
     fileInput.addEventListener('change',()=>{
       const files=Array.from(fileInput.files||[]);
@@ -280,7 +302,14 @@
       const title=$('#na-title',w).value.trim(),synopsis=$('#na-synopsis',w).value.trim(),cover=$('#na-cover',w).value.trim();
       const timeValue=$('#na-time',w).value;
       const publishAt=status==='now'?Date.now():(timeValue?parseLocal(timeValue):null);
-      const number=Number($('#na-number',w).value)||1;
+      const number=Number($('#na-number',w).value);
+      const seriesChoice=seriesSelect.value,seriesOption=seriesSelect.options[seriesSelect.selectedIndex];
+      const seriesId=seriesChoice==='__new__'?'series_'+String(M.uid()).replace(/[^a-z0-9_-]/gi,'').slice(0,80):seriesChoice;
+      const seriesTitle=(seriesChoice==='__new__'?seriesTitleInput.value:seriesOption?.dataset.title||seriesTitleInput.value).trim().slice(0,120);
+      const continuity=continuitySelect.value;
+      const nextTimeValue=$('#na-next-time',w).value;
+      const nextEpisodeAt=continuity==='scheduled'&&nextTimeValue?parseLocal(nextTimeValue):null;
+      const nextEpisodeTitle=$('#na-next-title',w).value.trim().slice(0,120);
       const youtubeInput=$('#na-youtube',w).value.trim(),youtubeVideoId=youtubeInput?parseYoutubeId(youtubeInput):null;
       const category=$('#na-category',w).value.trim().slice(0,60);
       const rawHashtags=$('#na-hashtags',w).value.split(/[ ,]+/).map(x=>x.replace(/^#+/,'').trim()).filter(Boolean);
@@ -288,6 +317,12 @@
       const hashtags=[...new Set(rawHashtags)].slice(0,12);
       const youtubeAutoplay=$('#na-autoplay',w).checked;
       if(!title)return toast('กรอกชื่อตอนก่อน');
+      if(!Number.isInteger(number)||number<1)return toast('เลขตอนต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป');
+      if(!seriesTitle)return toast('กรุณากรอกชื่อเรื่องหลัก หรือเลือกเรื่องที่มีอยู่');
+      if(!/^[a-z0-9_-]{4,100}$/i.test(seriesId))return toast('รหัสเรื่องไม่ถูกต้อง กรุณาเลือกเรื่องใหม่อีกครั้ง');
+      const duplicateEpisode=Object.entries(D.drafts||{}).some(([otherId,ep])=>otherId!==id&&ep&&String(ep.seriesId||'')===seriesId&&Number(ep.number)===number);
+      if(duplicateEpisode)return toast('เรื่องนี้มี EP.'+number+' อยู่แล้ว กรุณาใช้เลขตอนอื่น');
+      if(continuity==='scheduled'&&(!Number.isFinite(nextEpisodeAt)||nextEpisodeAt<=Date.now()))return toast('กรุณากำหนดวันและเวลาตอนถัดไปในอนาคต');
       if(nextStatus==='scheduled'&&!Number.isFinite(publishAt))return toast('กรุณากำหนดวันและเวลาเผยแพร่');
       if(cover&&!(/^https:\/\//i.test(cover)||/^assets\/novel\/[a-z0-9._-]+$/i.test(cover)))return toast('ภาพปกต้องเป็น URL https:// หรือไฟล์ใน assets/novel/');
       if(youtubeInput&&!youtubeVideoId)return toast('ลิงก์ YouTube ไม่ถูกต้อง กรุณาวางลิงก์วิดีโอหรือรหัส YouTube 11 ตัวอักษร');
@@ -321,7 +356,9 @@
         const rec={
           title,synopsis,cover:cover|| (number===1?'assets/novel/ep1-cover.webp':old?.cover||null),
           number,pageCount,pageVersion:pageVersion||null,youtubeVideoId,youtubeAutoplay,
-          category,hashtags,
+          category,hashtags,seriesId,seriesTitle,continuity,
+          nextEpisodeAt:continuity==='scheduled'?nextEpisodeAt:null,
+          nextEpisodeTitle:continuity==='scheduled'?(nextEpisodeTitle||null):null,
           publishAt:(nextStatus==='scheduled'||nextStatus==='publishing')?publishAt:null,status:nextStatus,
           publishStatus:nextStatus==='scheduled'?'queued':nextStatus==='publishing'?'processing':null,publishError:null,
           createdAt:old?.createdAt||Date.now(),updatedAt:Date.now(),order:number

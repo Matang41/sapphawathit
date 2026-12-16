@@ -7,7 +7,8 @@
   const INBOX = 'c/' + CLUB + '/novelInbox';
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const clean = s => String(s || '').trim();
-  const fmt = t => t ? new Date(t).toLocaleDateString('th-TH',{year:'numeric',month:'short',day:'numeric'}) : '';
+  const fmt = t => t ? new Date(t).toLocaleDateString('th-TH',{year:'numeric',month:'short',day:'numeric',timeZone:'Asia/Bangkok'}) : '';
+  const fmtDateTime = t => t ? new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'long',timeStyle:'short'}).format(new Date(t)) : '';
   const dayKey = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replace(/-/g,'');
   let db, guestAuth, visitor = null, settings = {}, episodes = {}, current = null, selectedAmount = 50;
   let activeCategory = '', activeTag = '';
@@ -137,7 +138,7 @@
         const tags=tagsForEpisode(e);
         return '<article class="nr-card"><a href="#episode='+encodeURIComponent(e.id)+'" style="text-decoration:none;color:inherit">'+
           (safeImage(cover)?'<img class="nr-cover" loading="lazy" src="'+safeImage(cover)+'" alt="">':'<div class="nr-cover nr-cover-empty">SPW</div>')+
-          '<div class="nr-card-body"><div class="nr-kicker">EPISODE '+esc(e.number||'—')+'</div><h3>'+esc(e.title)+'</h3><p class="nr-muted">'+esc(e.synopsis||'')+'</p><span class="nr-small">เผยแพร่ '+fmt(e.publishedAt)+'</span></div></a>'+
+          '<div class="nr-card-body"><div class="nr-kicker">EPISODE '+esc(e.number||'—')+'</div>'+(e.seriesTitle?'<div class="nr-small">'+esc(e.seriesTitle)+'</div>':'')+'<h3>'+esc(e.title)+'</h3><p class="nr-muted">'+esc(e.synopsis||'')+'</p><span class="nr-small">เผยแพร่ '+fmt(e.publishedAt)+'</span></div></a>'+
           (tags.length?'<div class="nr-card-tags">'+tags.map(tagMarkup).join('')+'</div>':'')+
           '<div class="nr-card-actions"><button type="button" class="nr-share-episode" data-share-episode="'+esc(e.id)+'">↗ แชร์ลิงก์ตอนนี้</button></div></article>';
       }).join('')+'</div></section>'
@@ -156,6 +157,31 @@
       renderEpisode();
     }catch(e){showError(e.message||'โหลดตอนนี้ไม่สำเร็จ');}
   }
+  function nextPublishedEpisode(episode){
+    const seriesId=String(episode&&episode.seriesId||'').trim();
+    if(!seriesId)return null;
+    return Object.entries(episodes||{}).map(([id,ep])=>({...ep,id}))
+      .filter(ep=>ep.id!==episode.id&&ep.status==='published'&&Number(ep.publishedAt)<=Date.now()&&String(ep.seriesId||'').trim()===seriesId&&Number(ep.number)>Number(episode.number))
+      .sort((a,b)=>(Number(a.number)-Number(b.number))||((Number(a.publishedAt)||0)-(Number(b.publishedAt)||0)))[0]||null;
+  }
+  function seriesNavigationHTML(episode){
+    const seriesTitle=esc(episode.seriesTitle||'เรื่องนี้');
+    const next=nextPublishedEpisode(episode);
+    if(next){
+      return '<section class="nr-series-nav nr-series-next"><div class="nr-kicker">CONTINUE READING</div><p class="nr-series-eyebrow">เรื่อง '+seriesTitle+'</p><h2>อ่านตอนต่อไปได้เลย</h2><p class="nr-series-next-title">EP.'+esc(next.number||'—')+' · '+esc(next.title||'ตอนถัดไป')+'</p><a class="nr-btn gold" href="#episode='+encodeURIComponent(next.id)+'">อ่านตอนต่อไป <span aria-hidden="true">→</span></a></section>';
+    }
+    if(episode.continuity==='final'){
+      return '<section class="nr-series-nav nr-series-final"><div class="nr-kicker">THE END</div><h2>จบบริบูรณ์</h2><p>คุณได้อ่านเรื่อง '+seriesTitle+' จนจบแล้ว ขอบคุณที่ติดตามเรื่องราวของพวกเรา</p><a class="nr-btn ghost" href="#library">กลับไปเลือกอ่านเรื่องอื่น</a></section>';
+    }
+    const nextAt=Number(episode.nextEpisodeAt)||0;
+    if(episode.continuity==='scheduled'&&nextAt>Date.now()){
+      return '<section class="nr-series-nav nr-series-upcoming"><div class="nr-kicker">COMING NEXT</div><p class="nr-series-eyebrow">เรื่อง '+seriesTitle+'</p><h2>ตอนต่อไปกำลังจะมา</h2>'+(episode.nextEpisodeTitle?'<p class="nr-series-next-title">'+esc(episode.nextEpisodeTitle)+'</p>':'')+'<p>กำหนดเผยแพร่ '+esc(fmtDateTime(nextAt))+'</p><span class="nr-series-note">โปรดติดตามตอนต่อไป</span></section>';
+    }
+    if(episode.continuity==='scheduled'&&nextAt){
+      return '<section class="nr-series-nav nr-series-upcoming"><div class="nr-kicker">COMING NEXT</div><h2>ตอนต่อไปกำลังเตรียมเผยแพร่</h2><p>กำหนดเผยแพร่เดิม '+esc(fmtDateTime(nextAt))+' · โปรดกลับมาติดตามอีกครั้ง</p></section>';
+    }
+    return '<section class="nr-series-nav nr-series-ongoing"><div class="nr-kicker">TO BE CONTINUED</div><h2>โปรดติดตามตอนต่อไป</h2><p>'+(episode.seriesId?'ตอนต่อไปของเรื่อง '+seriesTitle+' กำลังอยู่ระหว่างการจัดทำ':'ขอบคุณที่อ่านตอนนี้ โปรดติดตามการอัปเดตจากห้องอ่านนิยายภาพสรรพวาทิต')+'</p></section>';
+  }
   function renderEpisode(){
     const e=current, pageHTML=(e.pages||[]).map((src,i)=>'<img class="nr-page" loading="'+(i<2?'eager':'lazy')+'" src="'+safeImage(src)+'" alt="'+esc(e.title)+' หน้า '+(i+1)+'">').join('');
     const counts={};Object.values(e.reactions||{}).forEach(x=>{if(x&&x.emoji)counts[x.emoji]=(counts[x.emoji]||0)+1;});
@@ -168,7 +194,7 @@
     const comments=settings.commentsEnabled===false?'':'<section class="nr-panel"><h3>ความคิดเห็นของผู้อ่าน</h3><p class="nr-muted">ความคิดเห็นจะแสดงหลังผู้ดูแลตรวจสอบแล้ว</p>'+(visitor?'<form id="nr-comment-form"><div class="nr-field"><label for="nr-comment-name">ชื่อที่แสดง (ไม่บังคับ)</label><input id="nr-comment-name" maxlength="40" placeholder="ไม่ระบุชื่อก็ได้"></div><div class="nr-field"><label for="nr-comment-text">เขียนความคิดเห็น</label><textarea id="nr-comment-text" maxlength="500" required placeholder="แบ่งปันความรู้สึกหลังอ่านเรื่องนี้"></textarea></div><button class="nr-btn" type="submit">ส่งความคิดเห็น</button></form>':'<p class="nr-muted">ระบบความคิดเห็นยังไม่พร้อม กรุณาลองใหม่ภายหลัง</p>')+'<div id="nr-comments">'+Object.values(e.comments||{}).sort((a,b)=>(b.at||0)-(a.at||0)).map(c=>'<div class="nr-comment"><b>'+esc(c.name||'ผู้สนับสนุน')+'</b><div>'+esc(c.text||'')+'</div><div class="nr-small">'+fmt(c.at)+'</div></div>').join('')+'</div></section>';
     const category=categoryForEpisode(e),episodeTags=tagsForEpisode(e);
     const taxonomy='<div class="nr-taxonomy"><a class="nr-chip" href="#category='+encodeURIComponent(category)+'">'+esc(category)+'</a>'+episodeTags.map(tagMarkup).join('')+'</div>';
-    root.innerHTML='<a class="nr-back" href="#library">← กลับคลังนิยายภาพ</a><header class="nr-episode-head"><div class="nr-kicker">SAPPHAWATHIT · EPISODE '+esc(e.number||'')+'</div><h1>'+esc(e.title)+'</h1><p class="nr-muted">'+esc(e.synopsis||'')+'</p>'+taxonomy+'<div class="nr-row nr-episode-actions"><button class="nr-btn ghost" type="button" id="nr-share-episode">↗ แชร์ลิงก์ตอนนี้</button></div></header>'+music+'<div class="nr-pages">'+pageHTML+'</div><div class="nr-row" style="justify-content:space-between;margin:14px 0"><span class="nr-small">จำนวน '+e.pages.length+' หน้า · อ่านจากบนลงล่าง</span><a class="nr-btn ghost" href="#support">สนับสนุนผู้สร้าง</a></div>'+reaction+comments;
+    root.innerHTML='<a class="nr-back" href="#library">← กลับคลังนิยายภาพ</a><header class="nr-episode-head"><div class="nr-kicker">SAPPHAWATHIT · EPISODE '+esc(e.number||'')+'</div><h1>'+esc(e.title)+'</h1><p class="nr-muted">'+esc(e.synopsis||'')+'</p>'+taxonomy+'<div class="nr-row nr-episode-actions"><button class="nr-btn ghost" type="button" id="nr-share-episode">↗ แชร์ลิงก์ตอนนี้</button></div></header>'+music+'<div class="nr-pages">'+pageHTML+'</div><div class="nr-row" style="justify-content:space-between;margin:14px 0"><span class="nr-small">จำนวน '+e.pages.length+' หน้า · อ่านจากบนลงล่าง</span><a class="nr-btn ghost" href="#support">สนับสนุนผู้สร้าง</a></div>'+seriesNavigationHTML(e)+reaction+comments;
     root.querySelectorAll('[data-emoji]').forEach(btn=>btn.addEventListener('click',()=>sendReaction(btn.dataset.emoji)));
     const shareButton=document.getElementById('nr-share-episode');
     if(shareButton)shareButton.addEventListener('click',()=>shareLink(episodeShareUrl(e.id),'EP.'+(e.number||'')+' · '+e.title));

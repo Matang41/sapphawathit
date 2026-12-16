@@ -72,6 +72,13 @@ for (const [id, episode] of Object.entries(drafts)) {
     }
 
     const category = String(episode.category || "").trim().slice(0, 60);
+    const seriesId = String(episode.seriesId || "").trim().replace(/[^a-z0-9_-]/gi, "").slice(0, 100);
+    const seriesTitle = String(episode.seriesTitle || "").trim().slice(0, 120);
+    const continuity = ["ongoing", "scheduled", "final"].includes(episode.continuity) ? episode.continuity : "ongoing";
+    const nextEpisodeAt = continuity === "scheduled" && Number.isFinite(Number(episode.nextEpisodeAt)) && Number(episode.nextEpisodeAt) > 0
+      ? Number(episode.nextEpisodeAt)
+      : null;
+    const nextEpisodeTitle = continuity === "scheduled" ? String(episode.nextEpisodeTitle || "").trim().slice(0, 120) : "";
     const rawHashtags = Array.isArray(episode.hashtags) ? episode.hashtags : [];
     const hashtags = [...new Set(rawHashtags.map(tag => String(tag || "").replace(/^#+/, "").trim())
       .filter(tag => {
@@ -95,6 +102,11 @@ for (const [id, episode] of Object.entries(drafts)) {
       youtubeAutoplay: episode.youtubeAutoplay !== false,
       category: category || "ยังไม่จัดหมวดหมู่",
       hashtags,
+      seriesId: seriesId || null,
+      seriesTitle: seriesTitle || null,
+      continuity,
+      nextEpisodeAt,
+      nextEpisodeTitle: nextEpisodeTitle || null,
       status: "published",
       publishedAt: now,
       order: Number(episode.order) || Number(episode.number) || 1
