@@ -23,12 +23,34 @@
   const safeImage = url => { const v=String(url||''); return /^https:\/\//i.test(v) ? esc(v) : (/^assets\/novel\/[a-z0-9._-]+$/i.test(v) ? esc(v) : (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(v) ? v : '')); };
   function showError(msg){root.innerHTML='<div class="nr-empty">'+esc(msg)+'</div>';}
   function pageShell(){
-    return '<section class="nr-hero"><div class="nr-kicker">SAPPHAWATHIT · VISUAL STORY LIBRARY</div><h1>เรื่องเล่าของพวกเรา<br>ชาวสรรพวาทิต</h1><p>พื้นที่รวบรวมเรื่องราว จินตนาการ และผลงานนิยายภาพของชมรมดนตรีไทย โรงเรียนสรรพวิทยาคม</p><div class="nr-row" style="margin-top:22px"><a class="nr-btn gold" href="#library">เลือกอ่านเรื่อง</a><a class="nr-btn ghost" href="#support">ร่วมสนับสนุนชมรม</a></div></section><section class="nr-featured"><img class="nr-featured-cover" src="assets/novel/ep1-cover.webp" alt="ปกนิยายภาพ รักวุ่นวายนายสรรพวาทิต EP.1 เพื่อนสนิท คิดไม่ซื่อ" loading="eager"><div class="nr-featured-copy"><div class="nr-kicker">เรื่องแรก · SAPPHAWATHIT BL SERIES</div><h2>รักวุ่นวายนายสรรพวาทิต</h2><p class="nr-featured-episode">EP.1 · เพื่อนสนิท...คิดไม่ซื่อ</p><p class="nr-muted">เรื่องราวความสัมพันธ์ที่เริ่มต้นจากคำว่าเพื่อน ในบรรยากาศชมรมดนตรีไทยสรรพวาทิต</p><span class="nr-small">เตรียมพบกับตอนแรกเร็ว ๆ นี้</span></div></section><section id="library"><div class="nr-section-head"><div><h2>คลังนิยายภาพ</h2><p>เลือกเรื่องที่สนใจ แล้วอ่านได้โดยไม่ต้องสมัครสมาชิก</p></div></div><div id="nr-series" class="nr-grid"></div></section><section id="support"><div class="nr-section-head"><div><h2>ร่วมสนับสนุนสรรพวาทิต</h2><p>ทุกการสนับสนุนเป็นกำลังใจให้พวกเราได้สร้างสรรค์ผลงานต่อไป</p></div></div>'+supportHTML()+'</section>';
+    return '<section class="nr-hero"><div class="nr-kicker">SAPPHAWATHIT · VISUAL STORY LIBRARY</div><h1>เรื่องเล่าของพวกเรา<br>ชาวสรรพวาทิต</h1><p>พื้นที่รวบรวมเรื่องราว จินตนาการ และผลงานนิยายภาพของชมรมดนตรีไทย โรงเรียนสรรพวิทยาคม</p><div class="nr-row" style="margin-top:22px"><a class="nr-btn gold" href="#library">เลือกอ่านเรื่อง</a><a class="nr-btn ghost" href="#support">ร่วมสนับสนุนชมรม</a></div></section><section class="nr-featured-wrap" aria-label="เรื่องแนะนำ"><div id="nr-featured-cards" class="nr-featured-list"></div></section><section id="library"><div class="nr-section-head"><div><h2>คลังนิยายภาพ</h2><p>เลือกเรื่องที่สนใจ แล้วอ่านได้โดยไม่ต้องสมัครสมาชิก</p></div></div><div id="nr-series" class="nr-grid"></div></section><section id="support"><div class="nr-section-head"><div><h2>ร่วมสนับสนุนสรรพวาทิต</h2><p>ทุกการสนับสนุนเป็นกำลังใจให้พวกเราได้สร้างสรรค์ผลงานต่อไป</p></div></div>'+supportHTML()+'</section>';
   }
   function supportHTML(){
     const note=settings.donationPurpose||'เงินที่ได้จากการบริจาคของท่านเราจะจัดเข้ากองทุนของชมรมสรรพวาทิต เพื่อสนับสนุนกิจกรรมของพวกเราชาวสรรพวาทิต';
     const trueQr=settings.trueMoneyQr||'assets/novel/qr-truemoney.webp', promptQr=settings.promptPayQr||'assets/novel/qr-promptpay.webp';
     return '<section class="nr-panel"><p>'+esc(note)+'</p><div class="nr-qr"><div class="nr-qr-card"><b>TrueMoney Wallet</b>'+(safeImage(trueQr)?'<img src="'+safeImage(trueQr)+'" alt="QR Code TrueMoney">':'<div class="nr-qr-placeholder">ยังไม่มี QR Code TrueMoney</div>')+'</div><div class="nr-qr-card"><b>พร้อมเพย์ (PromptPay)</b>'+(safeImage(promptQr)?'<img src="'+safeImage(promptQr)+'" alt="QR Code PromptPay">':'<div class="nr-qr-placeholder">ยังไม่มี QR Code PromptPay</div>')+'</div></div><div class="nr-alert" style="margin-top:14px">กรุณาตรวจสอบชื่อผู้รับและจำนวนเงินก่อนยืนยันการโอน การแจ้งรายการในเว็บไซต์ยังไม่ถือว่าเป็นการยืนยันยอดรับบริจาค</div><div class="nr-row" style="margin-top:16px"><button class="nr-btn" id="nr-donation-open">แจ้งการโอนเงินบริจาค</button></div><div id="nr-donation-form"></div></section>';
+  }
+  async function renderFeatured(){
+    const host=document.getElementById('nr-featured-cards');if(!host)return;
+    let cards=settings.featuredCards;
+    if(Array.isArray(cards))cards=cards.filter(Boolean);
+    else if(cards&&typeof cards==='object')cards=Object.values(cards).filter(Boolean);
+    else{
+      const ep=Object.entries(episodes||{}).find(([,x])=>Number(x.number)===1);
+      cards=[{id:'ep1-featured',title:'รักวุ่นวายนายสรรพวาทิต',eyebrow:'เรื่องแรก · SAPPHAWATHIT BL SERIES',subtitle:'EP.1 · เพื่อนสนิท...คิดไม่ซื่อ',description:'เรื่องราวความสัมพันธ์ที่เริ่มต้นจากคำว่าเพื่อน ในบรรยากาศชมรมดนตรีไทยสรรพวาทิต',buttonText:'อ่านเรื่องนี้',episodeId:ep?ep[0]:'',imageId:'ep1',visible:true,order:1}];
+    }
+    cards=cards.filter(c=>c&&c.visible!==false).sort((x,y)=>(+x.order||0)-(+y.order||0));
+    if(!cards.length){host.innerHTML='';return;}
+    host.innerHTML='<div class="nr-section-head"><div><h2>เรื่องแนะนำ</h2><p>เลือกอ่านผลงานที่อยากแนะนำจากชมรมสรรพวาทิต</p></div></div><div class="nr-featured-grid">'+cards.map(c=>{
+      const e=episodes[c.episodeId],href=e&&e.status==='published'?'#episode='+encodeURIComponent(c.episodeId):'#library';
+      const fit=c.imageFit==='contain'?'contain':'cover',pos=c.imagePosition==='top'?'top':'center';
+      return '<article class="nr-featured nr-feature-card"><div class="nr-feature-media" data-feature-image="'+esc(c.id)+'" style="--nr-feature-fit:'+fit+';--nr-feature-position:'+pos+'"><img src="assets/novel/ep1-cover.webp" alt="'+esc(c.title||'การ์ดแนะนำ')+'" loading="lazy"></div><div class="nr-featured-copy"><div class="nr-kicker">'+esc(c.eyebrow||'สรรพวาทิต')+'</div><h2>'+esc(c.title||'')+'</h2><p class="nr-featured-episode">'+esc(c.subtitle||'')+'</p><p class="nr-muted">'+esc(c.description||'')+'</p><a class="nr-btn gold" href="'+href+'">'+esc(c.buttonText||'อ่านเรื่องนี้')+'</a></div></article>';
+    }).join('')+'</div>';
+    await Promise.all(cards.map(async c=>{
+      const media=Array.from(host.querySelectorAll('[data-feature-image]')).find(el=>el.dataset.featureImage===c.id);if(!media)return;
+      try{let image='';if(c.imageId==='ep1')image='assets/novel/ep1-cover.webp';else if(c.imageId)image=await val(path('featuredImages',c.imageId));if(image)media.querySelector('img').src=safeImage(image)||'assets/novel/ep1-cover.webp';}
+      catch(e){console.warn('Featured image unavailable',c.id,e);}
+    }));
   }
   function renderList(){
     const list=Object.entries(episodes||{}).map(([key,e])=>({...e,id:key})).filter(e=>e.status==='published'&&(+e.publishedAt||0)<=Date.now()).sort((a,b)=>(a.order||0)-(b.order||0)||(+b.publishedAt||0)-(+a.publishedAt||0));
@@ -92,7 +114,7 @@
   }
   function route(){
     if((location.hash||'').startsWith('#episode=')){openEpisode(decodeURIComponent(location.hash.slice(9)));return;}
-    root.innerHTML=pageShell();renderList();const b=document.getElementById('nr-donation-open');if(b)b.onclick=donationForm;
+    root.innerHTML=pageShell();renderList();renderFeatured().catch(e=>console.warn('Featured cards could not be loaded',e));const b=document.getElementById('nr-donation-open');if(b)b.onclick=donationForm;
   }
   async function boot(){
     try{

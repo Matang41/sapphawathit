@@ -46,7 +46,7 @@
     const eps=Object.entries(D.drafts||{}).map(([id,e])=>({...e,id})).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
     const donations=pendingDonations(),comments=pendingComments();
     let b='<section class="card"><div class="lb">ภาพรวมการอ่าน</div><div class="g3"><div><b class="num">'+money(viewCount())+'</b><div class="muted">ยอดอ่านไม่ซ้ำรายวัน</div></div><div><b class="num">'+money(reactionCount())+'</b><div class="muted">ปฏิกิริยา</div></div><div><b class="num">'+money(eps.filter(x=>x.status==="published").length)+'</b><div class="muted">ตอนที่เผยแพร่แล้ว</div></div></div></section>';
-    b+='<div class="row wrap" style="margin-bottom:14px"><button class="btn gold" data-act="novelNew">เพิ่มตอนใหม่</button><button class="btn ghost" data-act="novelSettings">ตั้งค่าหน้าอ่านและ QR</button><button class="btn ghost" data-act="novelRefresh">รีเฟรชข้อมูล</button><a class="btn ghost" href="novel.html" target="_blank" rel="noopener">เปิดหน้าอ่าน</a><a class="btn ghost" href="https://github.com/Matang41/sapphawathit/actions/workflows/publish-novels.yml" target="_blank" rel="noopener">สถานะระบบตั้งเวลา</a></div>';
+    b+='<div class="row wrap" style="margin-bottom:14px"><button class="btn gold" data-act="novelNew">เพิ่มตอนใหม่</button><button class="btn ghost" data-act="novelFeatured">จัดการการ์ดแนะนำและปก EP.1</button><button class="btn ghost" data-act="novelSettings">ตั้งค่าหน้าอ่านและ QR</button><button class="btn ghost" data-act="novelDiagnostic">ทดสอบสิทธิ์อัปโหลด</button><button class="btn ghost" data-act="novelRefresh">รีเฟรชข้อมูล</button><a class="btn ghost" href="novel.html" target="_blank" rel="noopener">เปิดหน้าอ่าน</a><a class="btn ghost" href="https://github.com/Matang41/sapphawathit/actions/workflows/publish-novels.yml" target="_blank" rel="noopener">สถานะระบบตั้งเวลา</a></div>';
     if(D.loadWarning.length)b+='<section class="card"><div class="note warn">โหลดข้อมูลบางส่วนไม่สำเร็จ: '+esc(D.loadWarning.join(' · '))+' · ตรวจสอบ Rules และการเชื่อมต่อ</div></section>';
     b+='<section class="card"><div class="lb">ตอนทั้งหมด ('+eps.length+')</div>'+(eps.map(e=>{
       const state=e.status==='published'?'เผยแพร่แล้ว':e.status==='scheduled'?'อยู่ในคิวเผยแพร่':'ฉบับร่าง';
@@ -117,7 +117,7 @@
       A.fld('ภาพปก URL (เว้นว่างเพื่อใช้ค่าเริ่มต้นของ EP.1)','<input class="in" id="na-cover" type="text" value="'+esc(old?.cover||'')+'" placeholder="https://… หรือ assets/novel/…">')+
       A.fld('เพลงประกอบตอนจาก YouTube (ไม่บังคับ)','<input class="in" id="na-youtube" type="url" value="'+esc(oldYoutube)+'" placeholder="วางลิงก์ YouTube ของเพลงประกอบ">','รองรับลิงก์ youtube.com/watch, youtu.be, Shorts หรือรหัสวิดีโอ 11 ตัวอักษร')+
       A.fld('กำหนดเผยแพร่ (เวลาไทย)','<input class="in" id="na-time" type="datetime-local" value="'+dtLocal(old?.publishAt||Date.now())+'">','ไม่ต้องกำหนดเวลาก็ได้เมื่อบันทึกเป็นฉบับร่าง')+
-      A.fld('ภาพหน้าตอน (เลือกได้หลายภาพ)','<input class="in" id="na-pages" type="file" accept="image/jpeg,image/png,image/webp" multiple>','สูงสุด 20 หน้า · คงสัดส่วนและรายละเอียดภาพ · บีบอัดเป็น WebP คุณภาพสูง · บันทึกทีละหน้าเพื่อป้องกันการส่งข้อมูลก้อนใหญ่ หากไม่เลือกภาพใหม่จะเก็บภาพเดิม')+
+      A.fld('ภาพหน้าตอน (เลือกได้หลายภาพ)','<input class="in" id="na-pages" type="file" accept="image/*" multiple>','สูงสุด 20 หน้า · คงสัดส่วนและรายละเอียดภาพ · บีบอัดเป็น WebP คุณภาพสูง · บันทึกทีละหน้าเพื่อป้องกันการส่งข้อมูลก้อนใหญ่ หากไม่เลือกภาพใหม่จะเก็บภาพเดิม')+
       '<div id="na-progress" class="note" style="margin-top:10px">ยังไม่ได้เลือกภาพใหม่</div>'+
       '<div class="note">ภาพจะเก็บความละเอียดเดิมเท่าที่ขนาดไฟล์รองรับ โดยไม่ย่อเหลือ 1,400 พิกเซลเหมือนระบบเดิม · สูงสุดประมาณ 1.6 MB ต่อหน้า</div>'+
       '<div class="note warn">ฉบับร่างจะไม่แสดงสาธารณะ · ตั้งเวลาและเผยแพร่ทันทีใช้ระบบ GitHub Actions ซึ่งต้องตั้งค่า Secrets เชื่อม Firebase ให้ครบก่อน</div>'+
@@ -142,7 +142,7 @@
       if(youtubeInput&&!youtubeVideoId)return toast('ลิงก์ YouTube ไม่ถูกต้อง กรุณาวางลิงก์วิดีโอหรือรหัส YouTube 11 ตัวอักษร');
       const files=Array.from(fileInput.files||[]);
       if(files.length>20)return toast('หนึ่งตอนเลือกภาพได้ไม่เกิน 20 หน้า');
-      if(files.some(f=>!/^image\/(jpeg|png|webp)$/i.test(f.type)))return toast('รองรับเฉพาะ JPG, PNG และ WEBP');
+      if(files.some(f=>!/^image\\//i.test(f.type)))return toast('เลือกเฉพาะไฟล์ภาพเท่านั้น');
       if(files.some(f=>f.size>25*1024*1024))return toast('ไฟล์ต้นฉบับต้องไม่เกิน 25 MB ต่อภาพ');
       if(!old&&!files.length)return toast('เลือกภาพหน้าตอนอย่างน้อยหนึ่งภาพ');
       const buttons=Array.from(w.querySelectorAll('button[data-status]'));
@@ -202,6 +202,68 @@
       }
     });
   }
+
+  function readFeaturedCards(){
+    const saved=D.settings&&D.settings.featuredCards;
+    if(Array.isArray(saved))return saved.filter(Boolean);
+    if(saved&&typeof saved==='object')return Object.values(saved).filter(Boolean);
+    return [{id:'ep1-featured',title:'รักวุ่นวายนายสรรพวาทิต',eyebrow:'เรื่องแรก · SAPPHAWATHIT BL SERIES',subtitle:'EP.1 · เพื่อนสนิท...คิดไม่ซื่อ',description:'เรื่องราวความสัมพันธ์ที่เริ่มต้นจากคำว่าเพื่อน ในบรรยากาศชมรมดนตรีไทยสรรพวาทิต',buttonText:'อ่านเรื่องนี้',episodeId:'',imageId:'ep1',imageFit:'cover',imagePosition:'center',visible:true,order:1}];
+  }
+  function featuredManager(){
+    if(!ready())return;
+    const cards=readFeaturedCards().slice().sort((x,y)=>(+x.order||0)-(+y.order||0));
+    const w=modal('<h3>จัดการการ์ดแนะนำหน้าแรก</h3><p class="muted">แก้ไขข้อความ ภาพโปสเตอร์ EP.1 ลิงก์ไปยังตอน และลำดับการแสดงได้</p><div class="row wrap" style="margin-bottom:14px"><button class="btn gold" id="nf-add">เพิ่มการ์ดแนะนำ</button><button class="btn ghost" data-close>ปิด</button></div>'+(cards.map((c,i)=>'<div class="mrow"><span class="grow"><b>'+esc(c.title||'การ์ดไม่มีชื่อ')+'</b><span class="muted">'+(c.visible===false?'ซ่อน':'แสดง')+' · ลำดับ '+(c.order||i+1)+'</span></span><button class="btn sm ghost" data-edit="'+esc(c.id)+'">แก้ไข</button><button class="btn sm danger" data-delete="'+esc(c.id)+'">ลบ</button></div>').join('')||'<div class="empty">ยังไม่มีการ์ดแนะนำ</div>'),{wide:true});
+    $('#nf-add',w).onclick=()=>featuredCardForm(null,()=>{w.remove();featuredManager();});
+    w.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>featuredCardForm(b.dataset.edit,()=>{w.remove();featuredManager();}));
+    w.querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{
+      const id=b.dataset.delete,card=cards.find(x=>x.id===id);
+      if(!await M.confirmBox('ลบการ์ดแนะนำ','ลบการ์ด “'+esc(card?.title||'')+'” หรือไม่','ลบการ์ด',true))return;
+      try{await set('public/novelReader/settings/featuredCards',cards.filter(x=>x.id!==id));if(card?.imageId&&card.imageId!=='ep1')await del('public/novelReader/featuredImages/'+card.imageId);await load();w.remove();featuredManager();A.rerender();toast('ลบการ์ดแนะนำแล้ว');}
+      catch(e){toast('ลบการ์ดไม่สำเร็จ: '+(e.message||e),8000);}
+    });
+  }
+  function featuredCardForm(id,onDone){
+    if(!ready())return;
+    const cards=readFeaturedCards(),old=cards.find(x=>x.id===id)||null,cardId=id||('feature_'+M.uid());
+    const eps=Object.entries(D.drafts||{}).map(([key,e])=>({id:key,...e}));
+    const options='<option value="">— ไม่ผูกกับตอน (ลิงก์ไปคลังนิยาย) —</option>'+eps.map(e=>'<option value="'+esc(e.id)+'" '+(old?.episodeId===e.id?'selected':'')+'>'+esc('EP.'+(e.number||'?')+' · '+(e.title||'ไม่มีชื่อ'))+'</option>').join('');
+    const w=modal('<h3>'+(old?'แก้ไขการ์ดแนะนำ':'เพิ่มการ์ดแนะนำ')+'</h3><form class="form">'+
+      A.fld('หัวข้อหลัก','<input class="in" id="nf-title" maxlength="120" required value="'+esc(old?.title||'')+'">')+
+      A.fld('ข้อความเล็กด้านบน','<input class="in" id="nf-eyebrow" maxlength="100" value="'+esc(old?.eyebrow||'')+'">')+
+      A.fld('ป้ายชื่อตอน / คำโปรยสั้น','<input class="in" id="nf-subtitle" maxlength="120" value="'+esc(old?.subtitle||'')+'">')+
+      A.fld('รายละเอียด','<textarea class="in" id="nf-description" rows="3" maxlength="600">'+esc(old?.description||'')+'</textarea>')+
+      A.fld('ข้อความบนปุ่ม','<input class="in" id="nf-button" maxlength="40" value="'+esc(old?.buttonText||'อ่านเรื่องนี้')+'">')+
+      A.fld('ลิงก์ไปยังตอน','<select class="in" id="nf-episode">'+options+'</select>')+
+      A.fld('ลำดับการแสดง','<input class="in" id="nf-order" type="number" min="1" value="'+esc(old?.order||cards.length+1)+'">')+
+      A.fld('ภาพปก / โปสเตอร์ (เลือกภาพใหม่เพื่อแทนภาพเดิม)','<input class="in" id="nf-image" type="file" accept="image/*">','รองรับภาพจาก iPhone/iPad และภาพทั่วไป ระบบจะแปลงเป็น WebP คุณภาพสูงก่อนบันทึก')+
+      '<div id="nf-status" class="note">'+(old?.imageId?'มีภาพตั้งค่าไว้':'ยังไม่มีภาพ')+'</div>'+
+      '<div class="row wrap"><label class="ck"><input type="checkbox" id="nf-visible" '+(old?.visible!==false?'checked':'')+'><span>แสดงการ์ดบนหน้าแรก</span></label><label class="muted">การวางภาพ <select class="in" id="nf-fit"><option value="cover" '+((old?.imageFit||'cover')==='cover'?'selected':'')+'>เต็มกรอบ</option><option value="contain" '+(old?.imageFit==='contain'?'selected':'')+'>เห็นภาพครบ</option></select></label><label class="muted">ตำแหน่งภาพ <select class="in" id="nf-position"><option value="center" '+((old?.imagePosition||'center')==='center'?'selected':'')+'>กึ่งกลาง</option><option value="top" '+(old?.imagePosition==='top'?'selected':'')+'>ด้านบน</option></select></label></div>'+
+      '<div class="row wrap" style="margin-top:14px"><button type="button" class="btn ghost grow" data-close>ยกเลิก</button><button type="submit" class="btn gold grow">บันทึกการ์ด</button></div></form>',{sticky:true,wide:true});
+    const form=$('form',w),file=$('#nf-image',w),status=$('#nf-status',w);
+    file.addEventListener('change',()=>{const f=file.files&&file.files[0];status.textContent=f?'เลือกภาพ '+f.name+' · '+(f.size/1048576).toFixed(2)+' MB · จะแปลง WebP คุณภาพสูง':(old?.imageId?'คงภาพเดิม':'ยังไม่มีภาพ');});
+    form.addEventListener('submit',async ev=>{
+      ev.preventDefault();const btn=form.querySelector('button[type="submit"]');btn.disabled=true;
+      try{
+        const image=file.files&&file.files[0];let imageId=old?.imageId||null;
+        if(image){
+          if(!/^image\\//i.test(image.type))throw new Error('กรุณาเลือกไฟล์ภาพจาก Photos');
+          const optimized=await encodeNovelImage(image);
+          status.textContent='กำลังบันทึกภาพ '+optimized.width+' × '+optimized.height+' px…';
+          await set('public/novelReader/featuredImages/'+cardId,optimized.data);imageId=cardId;
+        }
+        const card={id:cardId,title:$('#nf-title',w).value.trim(),eyebrow:$('#nf-eyebrow',w).value.trim(),subtitle:$('#nf-subtitle',w).value.trim(),description:$('#nf-description',w).value.trim(),buttonText:$('#nf-button',w).value.trim()||'อ่านเรื่องนี้',episodeId:$('#nf-episode',w).value||'',imageId,imageFit:$('#nf-fit',w).value==='contain'?'contain':'cover',imagePosition:$('#nf-position',w).value==='top'?'top':'center',visible:$('#nf-visible',w).checked,order:Math.max(1,Number($('#nf-order',w).value)||1),updatedAt:Date.now()};
+        const next=old?cards.map(x=>x.id===cardId?card:x):cards.concat(card);
+        await set('public/novelReader/settings/featuredCards',next);
+        await load();w.remove();if(onDone)onDone();A.rerender();toast('บันทึกการ์ดแนะนำแล้ว');
+      }catch(e){btn.disabled=false;status.textContent='บันทึกไม่สำเร็จ: '+(e.message||e);toast('บันทึกการ์ดไม่สำเร็จ: '+(e.message||e),8000);}
+    });
+  }
+  async function firebaseDiagnostic(){
+    if(!ready())return;
+    const id='health_'+M.uid(),p='novelDraftPages/_diagnostics/'+id,payload={check:'novel-upload',at:Date.now()};
+    try{await set(p,payload);const v=await get(p);if(!v||v.check!==payload.check)throw new Error('เขียนได้แต่ตรวจข้อมูลกลับไม่ตรง');await del(p);toast('Firebase ผ่าน: สิทธิ์อ่าน/เขียน/ลบภาพใช้งานได้');}
+    catch(e){toast('Firebase ไม่ผ่าน: '+(e.message||e)+' · ตรวจ Rules v27, บัญชีครู และเลือกชมรมสรรพวาทิต',10000);}
+  }
   function settingsForm(){
     if(!ready())return;const s=D.settings||{};
     const w=modal('<h3>ตั้งค่าห้องอ่านและบริจาค</h3><form class="form">'+
@@ -209,7 +271,7 @@
       A.fld('URL ภาพ QR PromptPay','<input class="in" id="ns-prompt" type="url" value="'+esc(s.promptPayQr||'assets/novel/qr-promptpay.webp')+'" placeholder="https://…">')+
       A.fld('ข้อความวัตถุประสงค์','<textarea class="in" id="ns-purpose" rows="3">'+esc(s.donationPurpose||'เงินที่ได้จากการบริจาคของท่านเราจะจัดเข้ากองทุนของชมรมสรรพวาทิต เพื่อสนับสนุนกิจกรรมของพวกเราชาวสรรพวาทิต')+'</textarea>')+
       '<label class="ck"><input type="checkbox" id="ns-reactions" '+(s.reactionsEnabled!==false?'checked':'')+'><span>เปิดให้กดอีโมจิ</span></label><label class="ck"><input type="checkbox" id="ns-comments" '+(s.commentsEnabled!==false?'checked':'')+'><span>เปิดรับความคิดเห็น (ต้องตรวจสอบก่อนแสดง)</span></label><div class="note">QR Code ยังไม่ได้ตั้งค่า ระบบจะแสดงช่องรอเพิ่ม QR จนกว่าจะใส่ URL ภาพจริง</div><div class="row" style="margin-top:14px"><button type="button" class="btn ghost grow" data-close>ยกเลิก</button><button class="btn gold grow">บันทึก</button></div></form>',{sticky:true});
-    $('form',w).addEventListener('submit',async ev=>{ev.preventDefault();const t=$('#ns-true',w).value.trim(),p=$('#ns-prompt',w).value.trim();if((t&&!(/^https:\/\//i.test(t)||/^assets\/novel\/[a-z0-9._-]+$/i.test(t)))||(p&&!(/^https:\/\//i.test(p)||/^assets\/novel\/[a-z0-9._-]+$/i.test(p))))return toast('ภาพ QR ต้องเป็น URL https:// หรือไฟล์ใน assets/novel/');try{await set('public/novelReader/settings',{trueMoneyQr:t||null,promptPayQr:p||null,donationPurpose:$('#ns-purpose',w).value.trim(),reactionsEnabled:$('#ns-reactions',w).checked,commentsEnabled:$('#ns-comments',w).checked,updatedAt:Date.now()});w.remove();toast('บันทึกการตั้งค่าแล้ว');await load();A.rerender();}catch(e){toast('บันทึกไม่สำเร็จ: '+(e.message||e));}});
+    $('form',w).addEventListener('submit',async ev=>{ev.preventDefault();const t=$('#ns-true',w).value.trim(),p=$('#ns-prompt',w).value.trim();if((t&&!(/^https:\/\//i.test(t)||/^assets\/novel\/[a-z0-9._-]+$/i.test(t)))||(p&&!(/^https:\/\//i.test(p)||/^assets\/novel\/[a-z0-9._-]+$/i.test(p))))return toast('ภาพ QR ต้องเป็น URL https:// หรือไฟล์ใน assets/novel/');try{await set('public/novelReader/settings',{...s,trueMoneyQr:t||null,promptPayQr:p||null,donationPurpose:$('#ns-purpose',w).value.trim(),reactionsEnabled:$('#ns-reactions',w).checked,commentsEnabled:$('#ns-comments',w).checked,updatedAt:Date.now()});w.remove();toast('บันทึกการตั้งค่าแล้ว');await load();A.rerender();}catch(e){toast('บันทึกไม่สำเร็จ: '+(e.message||e));}});
   }
   function donationOpen(id){
     const d=pendingDonations().find(x=>x.id===id);if(!d)return;
@@ -277,6 +339,9 @@
     }catch(e){toast('ลบไม่สำเร็จ: '+(e.message||e),8000);}
   }
   Object.assign(A.ACT,{
+    novelDiagnostic:()=>firebaseDiagnostic(),
+    novelFeatured:()=>featuredManager(),
+    novelFeaturedEdit:d=>featuredCardForm(d.id),
     novelRefresh:async()=>{D.drafts=null;D.loadError=null;try{await load();}catch(e){}A.rerender();},
     novelNew:()=>episodeForm(null),
     novelEdit:d=>episodeForm(d.id),
