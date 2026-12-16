@@ -83,12 +83,14 @@ for (const [id, episode] of Object.entries(drafts)) {
           });
       }))].slice(0, 12);
 
+    const publicPageVersion = String(episode.pageVersion || "legacy_v1").replace(/[^a-z0-9_-]/gi, "").slice(0, 80);
     const publicEpisode = {
       title: String(episode.title || "").slice(0, 120),
       synopsis: String(episode.synopsis || "").slice(0, 600),
       cover,
       number: Number(episode.number) || 1,
       pageCount: pageKeys.length,
+      pageVersion: publicPageVersion,
       youtubeVideoId: youtubeVideoId || null,
       youtubeAutoplay: episode.youtubeAutoplay !== false,
       category: category || "ยังไม่จัดหมวดหมู่",
@@ -98,11 +100,11 @@ for (const [id, episode] of Object.entries(drafts)) {
       order: Number(episode.order) || Number(episode.number) || 1
     };
 
-    const publicPagesRef = db.ref("c/spw/public/novelReader/pages/" + id);
-    // Write each image page in a separate RTDB request to avoid one large
-    // multi-location update exceeding the request-size limit.
-    await publicPagesRef.remove();
-    for (const pageNo of Object.keys(orderedPages).sort((a, b) => Number(a) - Number(b))) {
+    const publicPagesRef = db.ref("c/spw/public/novelReader/pages/" + id + "/" + publicPageVersion);
+    // Copy to an isolated version. Keep the previously published page set
+    // intact until every new page has been written and metadata is switched.
+    for (let i = 0; i < Object.keys(orderedPages).length; i += 1) {
+      const pageNo = String(i + 1);
       await publicPagesRef.child(pageNo).set(orderedPages[pageNo]);
     }
 
