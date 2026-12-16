@@ -339,7 +339,7 @@
     form.addEventListener('submit',async ev=>{
       ev.preventDefault();
       const btn=form.querySelector('button[type="submit"]');btn.disabled=true;btn.textContent='กำลังบันทึก…';
-      let newImageId=null;
+      let newImageId=null,settingsSaved=false;
       try{
         let imageId=old?.imageId||null;
         const image=file.files&&file.files[0];
@@ -372,13 +372,14 @@
         const next=old?cards.map(x=>x.id===cardId?card:x):cards.concat(card);
         status.textContent='บันทึกข้อมูลการ์ด…';
         await set('public/novelReader/settings/featuredCards',next);
+        settingsSaved=true;
         if(newImageId&&old?.imageId&&old.imageId!=='ep1'){
           try{await del('public/novelReader/featuredImages/'+old.imageId);}catch(cleanError){console.warn('Old featured image cleanup failed',cleanError);}
         }
         await load();if(previewUrl&&previewUrl.startsWith('blob:'))URL.revokeObjectURL(previewUrl);
         w.remove();if(onDone)onDone();A.rerender();toast('บันทึกการ์ดแนะนำพร้อมภาพแล้ว');
       }catch(e){
-        if(newImageId){try{await del('public/novelReader/featuredImages/'+newImageId);}catch(cleanError){}}
+        if(newImageId&&!settingsSaved){try{await del('public/novelReader/featuredImages/'+newImageId);}catch(cleanError){}}
         btn.disabled=false;btn.textContent='บันทึกการ์ด';
         status.textContent='บันทึกไม่สำเร็จ: '+(e.message||e);
         toast('บันทึกการ์ดไม่สำเร็จ: '+(e.message||e),10000);
