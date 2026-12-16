@@ -9,3 +9,45 @@
 .nr-filter-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}.nr-filter-line>b{font-size:12px;color:var(--nr-muted);margin-right:4px}.nr-chip{display:inline-flex;align-items:center;border:1px solid rgba(85,54,78,.18);border-radius:999px;padding:6px 11px;font-size:12px;text-decoration:none;color:var(--nr-deep);background:#fff;white-space:nowrap}.nr-chip.active,.nr-filter-current span{background:#eee4ed;border-color:#bda5bd;color:#512d4a}.nr-hashtag{color:#6e3970}.nr-filter-current{font-size:12px;color:var(--nr-muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}.nr-filter-current a{color:var(--nr-plum);font-weight:700}.nr-category-group{margin:22px 0 30px}.nr-category-heading{display:flex;align-items:baseline;justify-content:space-between;border-bottom:1px solid rgba(85,54,78,.15);padding:0 0 8px;margin:0 0 14px}.nr-category-heading h3{margin:0;color:var(--nr-deep);font-size:18px}.nr-category-heading span{font-size:12px;color:var(--nr-muted)}.nr-card-tags{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 12px}.nr-card-tags .nr-tag{font-size:11px;color:var(--nr-plum);text-decoration:none;background:#f4edf3;border-radius:999px;padding:4px 8px}.nr-card-actions{padding:0 14px 14px}.nr-share-episode{border:0;background:transparent;color:var(--nr-plum);font:inherit;font-size:12px;font-weight:700;cursor:pointer;padding:4px 0}.nr-taxonomy{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}.nr-episode-actions{margin-top:12px}.nr-music-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.nr-music-actions .nr-btn{cursor:pointer}.nr-music .nr-small{display:block;margin-top:7px}
 
 .nr-library-filters{margin:12px 0 18px}.nr-library-filters:empty{display:none}
+
+/* Featured-card editor and flexible reader presentation */
+.nr-featured-grid{align-items:stretch}
+.nr-feature-card{--nr-card-bg:#fff;--nr-card-ink:#382a35;--nr-card-muted:#756975;background:var(--nr-card-bg);color:var(--nr-card-ink)}
+.nr-feature-card .nr-feature-media{min-width:0;aspect-ratio:var(--nr-feature-ratio,16/9);overflow:hidden;position:relative;background:#e8dfe6}
+.nr-feature-card .nr-feature-media img{width:100%;height:100%;min-height:0;aspect-ratio:var(--nr-feature-ratio,16/9);object-fit:var(--nr-feature-fit,cover);object-position:var(--nr-feature-x,50%) var(--nr-feature-y,50%);display:block}
+.nr-feature-card.nr-layout-split{grid-template-columns:minmax(0,1.12fr) minmax(240px,.88fr)}
+.nr-feature-card.nr-layout-top{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+.nr-feature-card.nr-layout-top .nr-feature-media{width:100%;max-height:none}
+.nr-feature-card.nr-layout-top .nr-feature-media img{max-height:560px}
+.nr-feature-card.nr-layout-overlay{display:grid;grid-template-columns:1fr;position:relative;min-height:400px;background:#332235}
+.nr-feature-card.nr-layout-overlay .nr-feature-media{grid-area:1/1;aspect-ratio:16/9;min-height:400px;max-height:600px}
+.nr-feature-card.nr-layout-overlay .nr-feature-media:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(30,18,31,.08),rgba(30,18,31,.82))}
+.nr-feature-card.nr-layout-overlay .nr-featured-copy{grid-area:1/1;z-index:1;align-self:end;max-width:660px;color:#fff}
+.nr-feature-card.nr-layout-overlay .nr-featured-copy h2,.nr-feature-card.nr-layout-overlay .nr-featured-copy .nr-featured-episode{color:#fff}
+.nr-feature-card.nr-layout-overlay .nr-featured-copy .nr-muted{color:rgba(255,255,255,.85)}
+.nr-feature-card.nr-theme-plum{--nr-card-bg:#fff;--nr-card-ink:#382a35;--nr-card-muted:#756975}
+.nr-feature-card.nr-theme-cream{--nr-card-bg:#f7f0e5;--nr-card-ink:#44352d;--nr-card-muted:#7d6c5d}
+.nr-feature-card.nr-theme-rose{--nr-card-bg:#f5e8ef;--nr-card-ink:#512f48;--nr-card-muted:#805d74}
+.nr-feature-card.nr-theme-dark{--nr-card-bg:#29232b;--nr-card-ink:#fff;--nr-card-muted:#dfd3dc}
+.nr-feature-card.nr-theme-dark .nr-featured-copy h2,.nr-feature-card.nr-theme-dark .nr-featured-episode{color:#fff}
+.nr-feature-card.nr-theme-dark .nr-featured-copy .nr-muted{color:#dfd3dc}
+.nr-feature-card.nr-align-center .nr-featured-copy{text-align:center;align-items:center}
+.nr-feature-badge{display:inline-flex;border-radius:999px;padding:5px 10px;background:rgba(193,151,76,.17);color:#8d6826;font-size:11px;font-weight:700;letter-spacing:.04em;margin:4px 0}
+.nr-theme-dark .nr-feature-badge,.nr-layout-overlay .nr-feature-badge{background:rgba(255,255,255,.17);color:#f6df9e}
+.nr-image-error:after{content:"ไม่สามารถโหลดภาพการ์ดได้";position:absolute;inset:0;display:grid;place-items:center;color:#755e6d;background:#f3eaf0;font-size:13px}
+.nf-editor-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(270px,.8fr);gap:18px;align-items:start}
+.nf-editor-fields{min-width:0}.nf-section-label{font-weight:800;color:var(--nr-deep);font-size:13px;margin:18px 0 8px;padding-top:12px;border-top:1px solid var(--nr-line)}
+.nf-upload-status{font-size:12px;padding:10px 12px;border-radius:10px;background:#f4edf1;color:var(--nr-plum);margin:10px 0}
+.nf-range-label{display:flex;justify-content:space-between;font-size:12px;color:var(--nr-muted);margin:8px 0 2px}
+.nf-range{width:100%;padding:0!important;accent-color:var(--nr-plum)}
+.nf-preview-panel{position:sticky;top:12px;background:#f7f3f6;border:1px solid var(--nr-line);border-radius:14px;padding:12px;min-width:0}
+.nf-preview-panel>p{margin:8px 0 0;font-size:11px}
+.nf-preview-canvas{margin-top:10px;overflow:hidden;border-radius:12px;background:#fff}
+.nf-preview-canvas .nr-featured{margin:0;border-radius:12px;box-shadow:none;gap:12px}
+.nf-preview-canvas .nr-featured-copy{padding:14px}
+.nf-preview-canvas .nr-featured-copy h2{font-size:20px}
+.nf-preview-canvas .nr-feature-media{min-height:130px}
+.nf-preview-canvas .nr-feature-media img{min-height:0}
+.nf-preview-canvas .nr-layout-overlay{min-height:260px}
+.nf-preview-canvas .nr-layout-overlay .nr-feature-media{min-height:260px}
+@media(max-width:850px){.nf-editor-grid{grid-template-columns:1fr}.nf-preview-panel{position:static;order:-1}.nr-feature-card.nr-layout-split{grid-template-columns:1fr}.nr-feature-card.nr-layout-split .nr-feature-media{aspect-ratio:16/9}.nr-feature-card.nr-layout-overlay{min-height:320px}.nr-feature-card.nr-layout-overlay .nr-feature-media{min-height:320px}}

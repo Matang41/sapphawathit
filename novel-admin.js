@@ -75,34 +75,73 @@
       return /^[A-Za-z0-9_-]{11}$/.test(id)?id:'';
     }catch(e){return'';}
   }
-  function encodeNovelImage(file){
-    return new Promise((resolve,reject)=>{
-      const url=URL.createObjectURL(file),img=new Image();
-      img.onload=()=>{
-        URL.revokeObjectURL(url);
-        try{
-          const sw=img.naturalWidth,sh=img.naturalHeight;
-          if(!sw||!sh)throw new Error('ภาพไม่มีขนาดที่อ่านได้');
-          const presets=[{w:2600,q:.92},{w:2600,q:.88},{w:2400,q:.86},{w:2200,q:.84},{w:2000,q:.80}];
-          for(const preset of presets){
-            const scale=Math.min(1,preset.w/sw,16000/sh,Math.sqrt(28000000/(sw*sh)));
-            const w=Math.max(1,Math.round(sw*scale)),h=Math.max(1,Math.round(sh*scale));
-            const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
-            const ctx=canvas.getContext('2d',{alpha:true});if(!ctx)throw new Error('เบราว์เซอร์สร้างพื้นที่แปลงภาพไม่ได้');
-            ctx.drawImage(img,0,0,w,h);
-            let data=canvas.toDataURL('image/webp',preset.q);
-            if(!data.startsWith('data:image/webp;base64,')){
-              ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
-              data=canvas.toDataURL('image/jpeg',preset.q);
-            }
-            if(data.length<=2200000){resolve({data,width:w,height:h,format:data.startsWith('data:image/webp')?'WebP':'JPEG'});return;}
-          }
-          throw new Error('ภาพยังมีขนาดใหญ่เกิน 1.6 MB หลังบีบอัด กรุณาลดขนาดไฟล์ต้นฉบับก่อนอัปโหลด');
-        }catch(e){reject(e);}
-      };
-      img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('อ่านไฟล์ภาพไม่ได้ กรุณาใช้ JPG, PNG หรือ WEBP'));};
-      img.src=url;
+  async function encodeFeaturedImage(file){
+    let source=null,sourceWidth=0,sourceHeight=0,closeSource=false;
+    if(typeof createImageBitmap==='function'){
+      try{source=await createImageBitmap(file);sourceWidth=source.width;sourceHeight=source.height;closeSource=true;}catch(e){}
+    }
+    if(!source){
+      const url=URL.createObjectURL(file);
+      try{
+        const img=await new Promise((resolve,reject)=>{
+          const el=new Image();el.onload=()=>resolve(el);el.onerror=()=>reject(new Error('เบราว์เซอร์อ่านภาพนี้ไม่ได้ กรุณาบันทึกเป็น JPG, PNG หรือ WEBP แล้วลองอีกครั้ง'));el.src=url;
+        });
+        source=img;sourceWidth=img.naturalWidth;sourceHeight=img.naturalHeight;
+      }finally{URL.revokeObjectURL(url);}
+    }
+    try{
+      if(!sourceWidth||!sourceHeight)throw new Error('ภาพไม่มีขนาดที่อ่านได้');
+      if(sourceWidth*sourceHeight>50000000)throw new Error('ภาพต้นฉบับมีจำนวนพิกเซลสูงเกินขีดจำกัด 50 ล้านพิกเซล');
+      const presets=[{edge:4800,q:.95},{edge:4600,q:.93},{edge:4400,q:.91},{edge:4200,q:.89},{edge:4000,q:.87},{edge:3600,q:.85}];
+      for(const preset of presets){
+        const scale=Math.min(1,preset.edge/Math.max(sourceWidth,sourceHeight),Math.sqrt(30000000/(sourceWidth*sourceHeight)));
+        const width=Math.max(1,Math.round(sourceWidth*scale)),height=Math.max(1,Math.round(sourceHeight*scale));
+        const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+        const ctx=canvas.getContext('2d',{alpha:true});if(!ctx)throw new Error('เบราว์เซอร์ไม่สามารถเตรียมพื้นที่แปลงภาพได้');
+        ctx.drawImage(source,0,0,width,height);
+        let data=canvas.toDataURL('image/webp',preset.q);
+        if(!data.startsWith('data:image/webp;base64,')){
+          const jpegCanvas=document.createElement('canvas');jpegCanvas.width=width;jpegCanvas.height=height;
+          const jpegCtx=jpegCanvas.getContext('2d');jpegCtx.fillStyle='#fff';jpegCtx.fillRect(0,0,width,height);jpegCtx.drawImage(source,0,0,width,height);
+          data=jpegCanvas.toDataURL('image/jpeg',preset.q);
+        }
+        if(data.length<=11500000){
+          return {data,width,height,originalWidth:sourceWidth,originalHeight:sourceHeight,mime:data.slice(5,data.indexOf(';')),format:data.startsWith('data:image/webp')?'WebP':'JPEG',quality:preset.q};
+        }
+      }
+      throw new Error('ไฟล์ยังใหญ่เกิน 8 MB หลังปรับคุณภาพ กรุณาส่งออกภาพในขนาดไม่เกิน 4,800 px หรือ JPEG/WEBP');
+    }finally{if(closeSource&&source&&source.close)source.close();}
+  }
+  async function uploadFeaturedImage(imageId,encoded,onProgress){
+    const base='public/novelReader/featuredImages/'+imageId,header=encoded.data.slice(0,encoded.data.indexOf(',')+1);
+    const payload=encoded.data.slice(header.length),chunkSize=240000,total=Math.ceil(payload.length/chunkSize);
+    await del(base);
+    for(let i=0;i<total;i++){
+      const piece=payload.slice(i*chunkSize,(i+1)*chunkSize);
+      await set(base+'/parts/'+String(i).padStart(4,'0'),piece);
+      if(onProgress)onProgress(i+1,total);
+    }
+    await set(base+'/meta',{
+      version:2,mime:encoded.mime,width:encoded.width,height:encoded.height,
+      originalWidth:encoded.originalWidth,originalHeight:encoded.originalHeight,
+      parts:total,bytes:Math.round(payload.length*.75),format:encoded.format,
+      updatedAt:Date.now()
     });
+    return base;
+  }
+  async function readFeaturedImage(imageId){
+    if(!imageId)return '';
+    const root='public/novelReader/featuredImages/'+imageId,node=await get(root);
+    if(typeof node==='string')return node;
+    if(!node||!node.meta||!node.parts)return '';
+    const meta=node.meta,total=Number(meta.parts)||0;if(total<1||total>60)return '';
+    const keys=Array.from({length:total},(_,i)=>String(i).padStart(4,'0'));
+    const values=[];
+    for(let i=0;i<keys.length;i+=6){
+      values.push(...await Promise.all(keys.slice(i,i+6).map(k=>get(root+'/parts/'+k))));
+    }
+    if(values.some(x=>typeof x!=='string'))throw new Error('ภาพการ์ดดาวน์โหลดไม่ครบทุกส่วน');
+    return 'data:'+(meta.mime||'image/webp')+';base64,'+values.join('');
   }
   function episodeForm(id){
     if(!ready())return;
@@ -234,38 +273,116 @@
   }
   function featuredCardForm(id,onDone){
     if(!ready())return;
-    const cards=readFeaturedCards(),old=cards.find(x=>x.id===id)||null,cardId=id||('feature_'+M.uid());
-    const eps=Object.entries(D.drafts||{}).map(([key,e])=>({id:key,...e}));
-    const options='<option value="">— ไม่ผูกกับตอน (ลิงก์ไปคลังนิยาย) —</option>'+eps.map(e=>'<option value="'+esc(e.id)+'" '+(old?.episodeId===e.id?'selected':'')+'>'+esc('EP.'+(e.number||'?')+' · '+(e.title||'ไม่มีชื่อ'))+'</option>').join('');
-    const w=modal('<h3>'+(old?'แก้ไขการ์ดแนะนำ':'เพิ่มการ์ดแนะนำ')+'</h3><form class="form">'+
+    const cards=readFeaturedCards(),old=cards.find(x=>x.id===id)||null;
+    const cardId=id||('feature_'+M.uid()),eps=Object.entries(D.drafts||{}).map(([key,e])=>({id:key,...e}));
+    const options='<option value="">— ลิงก์ไปคลังนิยาย —</option>'+eps.map(e=>'<option value="'+esc(e.id)+'" '+(old?.episodeId===e.id?'selected':'')+'>'+esc('EP.'+(e.number||'?')+' · '+(e.title||'ไม่มีชื่อ'))+'</option>').join('');
+    const defaults={layout:'split',theme:'plum',imageAspect:'16/9',imageFit:'cover',imageX:50,imageY:50,textAlign:'left'};
+    const val=(key)=>old&&old[key]!==undefined?old[key]:defaults[key];
+    const ratios=[['16/9','16:9 แนวนอน'],['3/2','3:2 กว้าง'],['4/5','4:5 แนวตั้ง'],['1/1','1:1 สี่เหลี่ยม'],['auto','ตามภาพต้นฉบับ']];
+    const w=modal('<h3>'+(old?'ปรับแต่งการ์ดแนะนำ':'สร้างการ์ดแนะนำ')+'</h3>'+
+      '<p class="muted">แก้ภาพและหน้าตาการ์ดได้โดยดูตัวอย่างสดก่อนกดบันทึก การเปลี่ยนภาพจะไม่แทนที่ภาพเดิมจนกว่าจะอัปโหลดครบและบันทึกสำเร็จ</p>'+
+      '<div class="nf-editor-grid"><div class="nf-editor-fields"><form class="form">'+
       A.fld('หัวข้อหลัก','<input class="in" id="nf-title" maxlength="120" required value="'+esc(old?.title||'')+'">')+
       A.fld('ข้อความเล็กด้านบน','<input class="in" id="nf-eyebrow" maxlength="100" value="'+esc(old?.eyebrow||'')+'">')+
-      A.fld('ป้ายชื่อตอน / คำโปรยสั้น','<input class="in" id="nf-subtitle" maxlength="120" value="'+esc(old?.subtitle||'')+'">')+
+      A.fld('ป้ายกำกับ / Badge','<input class="in" id="nf-badge" maxlength="36" value="'+esc(old?.badge||'')+'" placeholder="เช่น ORIGINAL SERIES">')+
+      A.fld('ชื่อบท / คำโปรยสั้น','<input class="in" id="nf-subtitle" maxlength="120" value="'+esc(old?.subtitle||'')+'">')+
       A.fld('รายละเอียด','<textarea class="in" id="nf-description" rows="3" maxlength="600">'+esc(old?.description||'')+'</textarea>')+
       A.fld('ข้อความบนปุ่ม','<input class="in" id="nf-button" maxlength="40" value="'+esc(old?.buttonText||'อ่านเรื่องนี้')+'">')+
       A.fld('ลิงก์ไปยังตอน','<select class="in" id="nf-episode">'+options+'</select>')+
+      A.fld('หรือใส่ลิงก์ภายนอก (https://)','<input class="in" id="nf-url" type="url" value="'+esc(old?.customUrl||'')+'" placeholder="https://…">')+
       A.fld('ลำดับการแสดง','<input class="in" id="nf-order" type="number" min="1" value="'+esc(old?.order||cards.length+1)+'">')+
-      A.fld('ภาพปก / โปสเตอร์ (เลือกภาพใหม่เพื่อแทนภาพเดิม)','<input class="in" id="nf-image" type="file" accept="image/*">','รองรับภาพจาก iPhone/iPad และภาพทั่วไป ระบบจะแปลงเป็น WebP คุณภาพสูงก่อนบันทึก')+
-      '<div id="nf-status" class="note">'+(old?.imageId?'มีภาพตั้งค่าไว้':'ยังไม่มีภาพ')+'</div>'+
-      '<div class="row wrap"><label class="ck"><input type="checkbox" id="nf-visible" '+(old?.visible!==false?'checked':'')+'><span>แสดงการ์ดบนหน้าแรก</span></label><label class="muted">การวางภาพ <select class="in" id="nf-fit"><option value="cover" '+((old?.imageFit||'cover')==='cover'?'selected':'')+'>เต็มกรอบ</option><option value="contain" '+(old?.imageFit==='contain'?'selected':'')+'>เห็นภาพครบ</option></select></label><label class="muted">ตำแหน่งภาพ <select class="in" id="nf-position"><option value="center" '+((old?.imagePosition||'center')==='center'?'selected':'')+'>กึ่งกลาง</option><option value="top" '+(old?.imagePosition==='top'?'selected':'')+'>ด้านบน</option></select></label></div>'+
-      '<div class="row wrap" style="margin-top:14px"><button type="button" class="btn ghost grow" data-close>ยกเลิก</button><button type="submit" class="btn gold grow">บันทึกการ์ด</button></div></form>',{sticky:true,wide:true});
-    const form=$('form',w),file=$('#nf-image',w),status=$('#nf-status',w);
-    file.addEventListener('change',()=>{const f=file.files&&file.files[0];status.textContent=f?'เลือกภาพ '+f.name+' · '+(f.size/1048576).toFixed(2)+' MB · จะแปลง WebP คุณภาพสูง':(old?.imageId?'คงภาพเดิม':'ยังไม่มีภาพ');});
+      A.fld('ภาพปก / โปสเตอร์ความละเอียดสูง','<input class="in" id="nf-image" type="file" accept="image/*">','รองรับภาพต้นฉบับขนาดใหญ่ สูงสุด 50 ล้านพิกเซล · คงความละเอียดได้ถึง 4,800 px · WebP คุณภาพสูง · อัปโหลดแยกเป็นชิ้นเพื่อป้องกันการบันทึกก้อนใหญ่')+
+      '<div class="nf-upload-status" id="nf-status">ภาพเดิมจะยังคงใช้งานจนกว่าภาพใหม่จะอัปโหลดครบ</div>'+
+      '<div class="nf-section-label">รูปแบบการ์ด</div>'+
+      A.fld('การจัดวาง','<select class="in" id="nf-layout"><option value="split" '+(val('layout')==='split'?'selected':'')+'>ภาพซ้าย · ข้อความขวา</option><option value="top" '+(val('layout')==='top'?'selected':'')+'>ภาพบน · ข้อความล่าง</option><option value="overlay" '+(val('layout')==='overlay'?'selected':'')+'>ภาพเต็ม · ข้อความซ้อน</option></select>')+
+      A.fld('สัดส่วนภาพ','<select class="in" id="nf-ratio">'+ratios.map(([v,t])=>'<option value="'+v+'" '+(val('imageAspect')===v?'selected':'')+'>'+t+'</option>').join('')+'</select>')+
+      A.fld('การแสดงภาพ','<select class="in" id="nf-fit"><option value="cover" '+(val('imageFit')==='cover'?'selected':'')+'>เต็มกรอบ (Cover)</option><option value="contain" '+(val('imageFit')==='contain'?'selected':'')+'>เห็นภาพครบ (Contain)</option></select>')+
+      '<div class="nf-section-label">ปรับตำแหน่งภาพ</div>'+
+      '<label class="nf-range-label">ตำแหน่งแนวนอน <output id="nf-x-value">'+val('imageX')+'%</output></label><input class="in nf-range" id="nf-x" type="range" min="0" max="100" value="'+val('imageX')+'">'+
+      '<label class="nf-range-label">ตำแหน่งแนวตั้ง <output id="nf-y-value">'+val('imageY')+'%</output></label><input class="in nf-range" id="nf-y" type="range" min="0" max="100" value="'+val('imageY')+'">'+
+      '<div class="nf-section-label">โทนและตัวอักษร</div>'+
+      A.fld('ธีมสี','<select class="in" id="nf-theme"><option value="plum" '+(val('theme')==='plum'?'selected':'')+'>ม่วงพลัม · ทอง</option><option value="cream" '+(val('theme')==='cream'?'selected':'')+'>ครีมสว่าง</option><option value="rose" '+(val('theme')==='rose'?'selected':'')+'>ชมพูอมม่วง</option><option value="dark" '+(val('theme')==='dark'?'selected':'')+'>กลางคืน</option></select>')+
+      A.fld('จัดข้อความ','<select class="in" id="nf-align"><option value="left" '+(val('textAlign')==='left'?'selected':'')+'>ชิดซ้าย</option><option value="center" '+(val('textAlign')==='center'?'selected':'')+'>กึ่งกลาง</option></select>')+
+      '<label class="ck"><input type="checkbox" id="nf-visible" '+(old?.visible!==false?'checked':'')+'><span>แสดงการ์ดนี้บนหน้าอ่าน</span></label>'+
+      '<div class="row wrap" style="margin-top:16px"><button type="button" class="btn ghost grow" data-close>ยกเลิก</button><button type="submit" class="btn gold grow">บันทึกการ์ด</button></div></form></div>'+
+      '<aside class="nf-preview-panel"><b>ตัวอย่างการแสดงผล</b><div id="nf-live-preview" class="nf-preview-canvas"></div><p class="muted">ตัวอย่างนี้จำลองสัดส่วนและตำแหน่งภาพบนหน้าอ่าน</p></aside></div>',{sticky:true,wide:true});
+    const form=$('form',w),file=$('#nf-image',w),status=$('#nf-status',w),preview=$('#nf-live-preview',w);
+    let previewUrl=null;
+    const selectedImage=old?.imageId==='ep1'?'assets/novel/ep1-cover.webp':'';
+    const escapeValue=v=>esc(String(v||''));
+    function drawPreview(){
+      const layout=$('#nf-layout',w).value,theme=$('#nf-theme',w).value,align=$('#nf-align',w).value;
+      const ratio=$('#nf-ratio',w).value.replace('/',' / '),fit=$('#nf-fit',w).value;
+      const x=$('#nf-x',w).value,y=$('#nf-y',w).value;
+      $('#nf-x-value',w).textContent=x+'%';$('#nf-y-value',w).textContent=y+'%';
+      preview.innerHTML='<article class="nr-featured nr-feature-card nr-layout-'+layout+' nr-theme-'+theme+' nr-align-'+align+'"><div class="nr-feature-media" style="--nr-feature-ratio:'+ratio+';--nr-feature-fit:'+fit+';--nr-feature-x:'+x+'%;--nr-feature-y:'+y+'%"><img id="nf-preview-photo" src="'+(previewUrl||selectedImage)+'" alt=""></div><div class="nr-featured-copy"><div class="nr-kicker">'+escapeValue($('#nf-eyebrow',w).value||'SAPPHAWATHIT')+'</div>'+(($('#nf-badge',w).value.trim())?'<span class="nr-feature-badge">'+escapeValue($('#nf-badge',w).value)+'</span>':'')+'<h2>'+escapeValue($('#nf-title',w).value||'ชื่อเรื่องแนะนำ')+'</h2><p class="nr-featured-episode">'+escapeValue($('#nf-subtitle',w).value||'ชื่อบท / คำโปรย')+'</p><p class="nr-muted">'+escapeValue($('#nf-description',w).value||'เรื่องย่อของนิยายภาพจะแสดงตรงนี้')+'</p><span class="nr-btn gold">'+escapeValue($('#nf-button',w).value||'อ่านเรื่องนี้')+'</span></div></article>';
+    }
+    drawPreview();
+    if(old?.imageId&&old.imageId!=='ep1'){
+      readFeaturedImage(old.imageId).then(data=>{if(data&&!previewUrl){previewUrl=data;drawPreview();}}).catch(()=>{});
+    }
+    form.querySelectorAll('input,textarea,select').forEach(el=>{
+      if(el.id==='nf-image')return;
+      el.addEventListener('input',drawPreview);el.addEventListener('change',drawPreview);
+    });
+    file.addEventListener('change',()=>{
+      const picked=file.files&&file.files[0];
+      if(previewUrl&&previewUrl.startsWith('blob:'))URL.revokeObjectURL(previewUrl);
+      previewUrl=null;
+      if(picked){
+        if(!String(picked.type||'').startsWith('image/')){status.textContent='ไฟล์ที่เลือกไม่ใช่ภาพ';return;}
+        previewUrl=URL.createObjectURL(picked);
+      }
+      status.textContent=picked?'เลือก '+picked.name+' · '+(picked.size/1048576).toFixed(2)+' MB · จะแปลงภาพความละเอียดสูงและอัปโหลดเป็นชิ้นเล็ก':'คงภาพเดิม';
+      drawPreview();
+    });
     form.addEventListener('submit',async ev=>{
-      ev.preventDefault();const btn=form.querySelector('button[type="submit"]');btn.disabled=true;
+      ev.preventDefault();
+      const btn=form.querySelector('button[type="submit"]');btn.disabled=true;btn.textContent='กำลังบันทึก…';
+      let newImageId=null;
       try{
-        const image=file.files&&file.files[0];let imageId=old?.imageId||null;
+        let imageId=old?.imageId||null;
+        const image=file.files&&file.files[0];
         if(image){
-          if(!String(image.type||'').startsWith('image/'))throw new Error('กรุณาเลือกไฟล์ภาพจาก Photos');
-          const optimized=await encodeNovelImage(image);
-          status.textContent='กำลังบันทึกภาพ '+optimized.width+' × '+optimized.height+' px…';
-          await set('public/novelReader/featuredImages/'+cardId,optimized.data);imageId=cardId;
+          status.textContent='กำลังอ่านและแปลงภาพต้นฉบับ…';
+          const encoded=await encodeFeaturedImage(image);
+          status.textContent='ภาพ '+encoded.originalWidth+' × '+encoded.originalHeight+' px → '+encoded.width+' × '+encoded.height+' px ('+encoded.format+')';
+          newImageId=cardId+'_img_'+M.uid().replace(/[^a-z0-9_-]/gi,'').slice(0,36);
+          await uploadFeaturedImage(newImageId,encoded,(done,total)=>{
+            status.textContent='กำลังอัปโหลดภาพความละเอียดสูง '+done+'/'+total+' ส่วน…';
+          });
+          imageId=newImageId;
         }
-        const card={id:cardId,title:$('#nf-title',w).value.trim(),eyebrow:$('#nf-eyebrow',w).value.trim(),subtitle:$('#nf-subtitle',w).value.trim(),description:$('#nf-description',w).value.trim(),buttonText:$('#nf-button',w).value.trim()||'อ่านเรื่องนี้',episodeId:$('#nf-episode',w).value||'',imageId,imageFit:$('#nf-fit',w).value==='contain'?'contain':'cover',imagePosition:$('#nf-position',w).value==='top'?'top':'center',visible:$('#nf-visible',w).checked,order:Math.max(1,Number($('#nf-order',w).value)||1),updatedAt:Date.now()};
+        const customUrl=$('#nf-url',w).value.trim();
+        if(customUrl&&!/^https:\/\//i.test(customUrl))throw new Error('ลิงก์ภายนอกต้องขึ้นต้นด้วย https://');
+        const card={
+          id:cardId,title:$('#nf-title',w).value.trim(),eyebrow:$('#nf-eyebrow',w).value.trim(),
+          badge:$('#nf-badge',w).value.trim(),subtitle:$('#nf-subtitle',w).value.trim(),
+          description:$('#nf-description',w).value.trim(),buttonText:$('#nf-button',w).value.trim()||'อ่านเรื่องนี้',
+          episodeId:$('#nf-episode',w).value||'',customUrl,
+          imageId,imageFit:$('#nf-fit',w).value==='contain'?'contain':'cover',
+          imageAspect:['16/9','3/2','4/5','1/1','auto'].includes($('#nf-ratio',w).value)?$('#nf-ratio',w).value:'16/9',
+          imageX:Math.min(100,Math.max(0,Number($('#nf-x',w).value)||0)),
+          imageY:Math.min(100,Math.max(0,Number($('#nf-y',w).value)||0)),
+          layout:['split','top','overlay'].includes($('#nf-layout',w).value)?$('#nf-layout',w).value:'split',
+          theme:['plum','cream','rose','dark'].includes($('#nf-theme',w).value)?$('#nf-theme',w).value:'plum',
+          textAlign:$('#nf-align',w).value==='center'?'center':'left',
+          visible:$('#nf-visible',w).checked,order:Math.max(1,Number($('#nf-order',w).value)||1),updatedAt:Date.now()
+        };
         const next=old?cards.map(x=>x.id===cardId?card:x):cards.concat(card);
+        status.textContent='บันทึกข้อมูลการ์ด…';
         await set('public/novelReader/settings/featuredCards',next);
-        await load();w.remove();if(onDone)onDone();A.rerender();toast('บันทึกการ์ดแนะนำแล้ว');
-      }catch(e){btn.disabled=false;status.textContent='บันทึกไม่สำเร็จ: '+(e.message||e);toast('บันทึกการ์ดไม่สำเร็จ: '+(e.message||e),8000);}
+        if(newImageId&&old?.imageId&&old.imageId!=='ep1'){
+          try{await del('public/novelReader/featuredImages/'+old.imageId);}catch(cleanError){console.warn('Old featured image cleanup failed',cleanError);}
+        }
+        await load();if(previewUrl&&previewUrl.startsWith('blob:'))URL.revokeObjectURL(previewUrl);
+        w.remove();if(onDone)onDone();A.rerender();toast('บันทึกการ์ดแนะนำพร้อมภาพแล้ว');
+      }catch(e){
+        if(newImageId){try{await del('public/novelReader/featuredImages/'+newImageId);}catch(cleanError){}}
+        btn.disabled=false;btn.textContent='บันทึกการ์ด';
+        status.textContent='บันทึกไม่สำเร็จ: '+(e.message||e);
+        toast('บันทึกการ์ดไม่สำเร็จ: '+(e.message||e),10000);
+      }
     });
   }
   async function firebaseDiagnostic(){

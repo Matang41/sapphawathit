@@ -42,16 +42,37 @@
     }
     cards=cards.filter(c=>c&&c.visible!==false).sort((x,y)=>(+x.order||0)-(+y.order||0));
     if(!cards.length){host.innerHTML='';return;}
+    const allowed=v=>['split','top','overlay'].includes(v)?v:'split';
+    const theme=v=>['plum','cream','rose','dark'].includes(v)?v:'plum';
+    const ratio=v=>['16/9','3/2','4/5','1/1','auto'].includes(v)?v:'16/9';
     host.innerHTML='<div class="nr-section-head"><div><h2>เรื่องแนะนำ</h2><p>เลือกอ่านผลงานที่อยากแนะนำจากชมรมสรรพวาทิต</p></div></div><div class="nr-featured-grid">'+cards.map(c=>{
-      const e=episodes[c.episodeId],href=e&&e.status==='published'?'#episode='+encodeURIComponent(c.episodeId):'#library';
-      const fit=c.imageFit==='contain'?'contain':'cover',pos=c.imagePosition==='top'?'top':'center';
-      return '<article class="nr-featured nr-feature-card"><div class="nr-feature-media" data-feature-image="'+esc(c.id)+'" style="--nr-feature-fit:'+fit+';--nr-feature-position:'+pos+'"><img src="assets/novel/ep1-cover.webp" alt="'+esc(c.title||'การ์ดแนะนำ')+'" loading="lazy"></div><div class="nr-featured-copy"><div class="nr-kicker">'+esc(c.eyebrow||'สรรพวาทิต')+'</div><h2>'+esc(c.title||'')+'</h2><p class="nr-featured-episode">'+esc(c.subtitle||'')+'</p><p class="nr-muted">'+esc(c.description||'')+'</p><a class="nr-btn gold" href="'+href+'">'+esc(c.buttonText||'อ่านเรื่องนี้')+'</a></div></article>';
+      const episode=episodes[c.episodeId],external=typeof c.customUrl==='string'&&/^https:\/\//i.test(c.customUrl);
+      const href=external?c.customUrl:(episode&&episode.status==='published'?'#episode='+encodeURIComponent(c.episodeId):'#library');
+      const layout=allowed(c.layout),cardTheme=theme(c.theme),aspect=ratio(c.imageAspect);
+      const fit=c.imageFit==='contain'?'contain':'cover',x=Math.min(100,Math.max(0,Number(c.imageX??50))),y=Math.min(100,Math.max(0,Number(c.imageY??50)));
+      const targetAttrs=external?' target="_blank" rel="noopener noreferrer"':'';
+      return '<article class="nr-featured nr-feature-card nr-layout-'+layout+' nr-theme-'+cardTheme+' nr-align-'+(c.textAlign==='center'?'center':'left')+'"><div class="nr-feature-media" data-feature-image="'+esc(c.id)+'" style="--nr-feature-ratio:'+(aspect==='auto'?'auto':aspect.replace('/',' / '))+';--nr-feature-fit:'+fit+';--nr-feature-x:'+x+'%;--nr-feature-y:'+y+'%"><img src="assets/novel/ep1-cover.webp" alt="'+esc(c.title||'การ์ดแนะนำ')+'" loading="lazy"></div><div class="nr-featured-copy"><div class="nr-kicker">'+esc(c.eyebrow||'สรรพวาทิต')+'</div>'+(c.badge?'<span class="nr-feature-badge">'+esc(c.badge)+'</span>':'')+'<h2>'+esc(c.title||'')+'</h2><p class="nr-featured-episode">'+esc(c.subtitle||'')+'</p><p class="nr-muted">'+esc(c.description||'')+'</p><a class="nr-btn gold" href="'+href+'"'+targetAttrs+'>'+esc(c.buttonText||'อ่านเรื่องนี้')+'</a></div></article>';
     }).join('')+'</div>';
     await Promise.all(cards.map(async c=>{
       const media=Array.from(host.querySelectorAll('[data-feature-image]')).find(el=>el.dataset.featureImage===c.id);if(!media)return;
-      try{let image='';if(c.imageId==='ep1')image='assets/novel/ep1-cover.webp';else if(c.imageId)image=await val(path('featuredImages',c.imageId));if(image)media.querySelector('img').src=safeImage(image)||'assets/novel/ep1-cover.webp';}
-      catch(e){console.warn('Featured image unavailable',c.id,e);}
+      try{
+        const image=await loadFeaturedImage(c.imageId);
+        if(image)media.querySelector('img').src=safeImage(image)||'assets/novel/ep1-cover.webp';
+      }catch(e){console.warn('Featured image unavailable',c.id,e);media.classList.add('nr-image-error');}
     }));
+  }
+  async function loadFeaturedImage(imageId){
+    if(!imageId)return '';
+    if(imageId==='ep1')return 'assets/novel/ep1-cover.webp';
+    const base=path('featuredImages',imageId),node=await val(base);
+    if(typeof node==='string')return node;
+    if(!node||!node.meta||!node.meta.parts)return '';
+    const meta=node.meta,total=Number(meta.parts)||0;
+    if(total<1||total>60)throw new Error('จำนวนส่วนของภาพปกไม่ถูกต้อง');
+    const keys=Array.from({length:total},(_,i)=>String(i).padStart(4,'0')),parts=[];
+    for(let i=0;i<keys.length;i+=6)parts.push(...await Promise.all(keys.slice(i,i+6).map(k=>val(path('featuredImages',imageId,'parts',k)))));
+    if(parts.some(part=>typeof part!=='string'))throw new Error('โหลดภาพปกไม่ครบทุกส่วน');
+    return 'data:'+(meta.mime||'image/webp')+';base64,'+parts.join('');
   }
   function tagsForEpisode(e){
     return Array.isArray(e&&e.hashtags)?e.hashtags.map(x=>String(x||'').replace(/^#+/,'').trim()).filter(x=>{
