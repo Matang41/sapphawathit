@@ -64,15 +64,16 @@
   async function loadFeaturedImage(imageId){
     if(!imageId)return '';
     if(imageId==='ep1')return 'assets/novel/ep1-cover.webp';
-    const base=path('featuredImages',imageId),node=await val(base);
-    if(typeof node==='string')return node;
-    if(!node||!node.meta||!node.meta.parts)return '';
-    const meta=node.meta,total=Number(meta.parts)||0;
-    if(total<1||total>60)throw new Error('จำนวนส่วนของภาพปกไม่ถูกต้อง');
-    const keys=Array.from({length:total},(_,i)=>String(i).padStart(4,'0')),parts=[];
-    for(let i=0;i<keys.length;i+=6)parts.push(...await Promise.all(keys.slice(i,i+6).map(k=>val(path('featuredImages',imageId,'parts',k)))));
-    if(parts.some(part=>typeof part!=='string'))throw new Error('โหลดภาพปกไม่ครบทุกส่วน');
-    return 'data:'+(meta.mime||'image/webp')+';base64,'+parts.join('');
+    const base=path('featuredImages',imageId),meta=await val(path('featuredImages',imageId,'meta'));
+    if(meta&&meta.version===2&&Number(meta.parts)>0){
+      const total=Math.min(60,Number(meta.parts)),keys=Array.from({length:total},(_,i)=>String(i).padStart(4,'0')),parts=[];
+      for(let i=0;i<keys.length;i+=6)parts.push(...await Promise.all(keys.slice(i,i+6).map(k=>val(path('featuredImages',imageId,'parts',k)))));
+      if(parts.some(part=>typeof part!=='string'))throw new Error('โหลดภาพปกไม่ครบทุกส่วน');
+      return 'data:'+(meta.mime||'image/webp')+';base64,'+parts.join('');
+    }
+    // Backward compatibility with old single data-URL images.
+    const legacy=await val(base);
+    return typeof legacy==='string'?legacy:'';
   }
   function tagsForEpisode(e){
     return Array.isArray(e&&e.hashtags)?e.hashtags.map(x=>String(x||'').replace(/^#+/,'').trim()).filter(x=>{

@@ -131,17 +131,17 @@
   }
   async function readFeaturedImage(imageId){
     if(!imageId)return '';
-    const root='public/novelReader/featuredImages/'+imageId,node=await get(root);
-    if(typeof node==='string')return node;
-    if(!node||!node.meta||!node.parts)return '';
-    const meta=node.meta,total=Number(meta.parts)||0;if(total<1||total>60)return '';
-    const keys=Array.from({length:total},(_,i)=>String(i).padStart(4,'0'));
-    const values=[];
-    for(let i=0;i<keys.length;i+=6){
-      values.push(...await Promise.all(keys.slice(i,i+6).map(k=>get(root+'/parts/'+k))));
+    const root='public/novelReader/featuredImages/'+imageId;
+    const meta=await get(root+'/meta');
+    if(meta&&meta.version===2&&Number(meta.parts)>0){
+      const total=Math.min(60,Number(meta.parts)),keys=Array.from({length:total},(_,i)=>String(i).padStart(4,'0')),values=[];
+      for(let i=0;i<keys.length;i+=6)values.push(...await Promise.all(keys.slice(i,i+6).map(k=>get(root+'/parts/'+k))));
+      if(values.some(x=>typeof x!=='string'))throw new Error('ภาพเดิมโหลดไม่ครบทุกส่วน');
+      return 'data:'+(meta.mime||'image/webp')+';base64,'+values.join('');
     }
-    if(values.some(x=>typeof x!=='string'))throw new Error('ภาพการ์ดดาวน์โหลดไม่ครบทุกส่วน');
-    return 'data:'+(meta.mime||'image/webp')+';base64,'+values.join('');
+    // Backward compatibility with the previous single data-URL format.
+    const legacy=await get(root);
+    return typeof legacy==='string'?legacy:'';
   }
   function episodeForm(id){
     if(!ready())return;
