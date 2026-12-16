@@ -110,12 +110,16 @@
     if(id&&!old)return toast('ไม่พบตอนที่ต้องการแก้ไข');
     let requestedStatus='draft';
     const oldYoutube=old?.youtubeVideoId?'https://youtu.be/'+old.youtubeVideoId:'';
+    const oldHashtags=(Array.isArray(old?.hashtags)?old.hashtags:[]).map(x=>'#'+String(x).replace(/^#+/,'')).join(' ')||'#รักวุ่นวายนายสรรพวาทิต';
     const w=modal('<h3>'+(old?'แก้ไขตอน':'เพิ่มตอนใหม่')+'</h3><form class="form">'+
       A.fld('ชื่อตอน','<input class="in" id="na-title" maxlength="120" required value="'+esc(old?.title||'')+'">')+
       A.fld('เลขตอน / ลำดับ','<input class="in" id="na-number" type="number" min="1" value="'+esc(old?.number||Object.keys(D.drafts||{}).length+1)+'">')+
       A.fld('เรื่องย่อ','<textarea class="in" id="na-synopsis" rows="3" maxlength="600">'+esc(old?.synopsis||'')+'</textarea>')+
+      A.fld('หมวดหมู่เรื่อง','<input class="in" id="na-category" maxlength="60" value="'+esc(old?.category||'')+'" placeholder="เช่น โรแมนติก, ชีวิตในชมรม, มิตรภาพ">','ตอนที่อยู่หมวดหมู่เดียวกันจะแสดงรวมเป็นกลุ่มในคลังนิยายภาพ')+
+      A.fld('แฮชแท็ก','<input class="in" id="na-hashtags" maxlength="300" value="'+esc(oldHashtags)+'" placeholder="#รักวุ่นวายนายสรรพวาทิต #ดนตรีไทย #BL">','ใส่ # นำหน้าแต่ละคำ คั่นด้วยเว้นวรรคหรือจุลภาคได้ สูงสุด 12 แท็ก ผู้อ่านกดแท็กเพื่อค้นหาเรื่องที่เกี่ยวข้อง')+
       A.fld('ภาพปก URL (เว้นว่างเพื่อใช้ค่าเริ่มต้นของ EP.1)','<input class="in" id="na-cover" type="text" value="'+esc(old?.cover||'')+'" placeholder="https://… หรือ assets/novel/…">')+
       A.fld('เพลงประกอบตอนจาก YouTube (ไม่บังคับ)','<input class="in" id="na-youtube" type="url" value="'+esc(oldYoutube)+'" placeholder="วางลิงก์ YouTube ของเพลงประกอบ">','รองรับลิงก์ youtube.com/watch, youtu.be, Shorts หรือรหัสวิดีโอ 11 ตัวอักษร')+
+      A.fld('การเล่นเพลง','<label class="ck"><input type="checkbox" id="na-autoplay" '+(old?.youtubeAutoplay!==false?'checked':'')+'><span>พยายามเริ่มเพลงอัตโนมัติเมื่อเปิดตอน</span></label>','เบราว์เซอร์มือถืออาจเริ่มได้เฉพาะแบบปิดเสียง ผู้อ่านสามารถแตะปุ่มเปิดเสียงได้')+
       A.fld('กำหนดเผยแพร่ (เวลาไทย)','<input class="in" id="na-time" type="datetime-local" value="'+dtLocal(old?.publishAt||Date.now())+'">','ไม่ต้องกำหนดเวลาก็ได้เมื่อบันทึกเป็นฉบับร่าง')+
       A.fld('ภาพหน้าตอน (เลือกได้หลายภาพ)','<input class="in" id="na-pages" type="file" accept="image/*" multiple>','สูงสุด 20 หน้า · คงสัดส่วนและรายละเอียดภาพ · บีบอัดเป็น WebP คุณภาพสูง · บันทึกทีละหน้าเพื่อป้องกันการส่งข้อมูลก้อนใหญ่ หากไม่เลือกภาพใหม่จะเก็บภาพเดิม')+
       '<div id="na-progress" class="note" style="margin-top:10px">ยังไม่ได้เลือกภาพใหม่</div>'+
@@ -136,6 +140,11 @@
       const publishAt=status==='now'?Date.now():(timeValue?parseLocal(timeValue):null);
       const number=Number($('#na-number',w).value)||1;
       const youtubeInput=$('#na-youtube',w).value.trim(),youtubeVideoId=youtubeInput?parseYoutubeId(youtubeInput):null;
+      const category=$('#na-category',w).value.trim().slice(0,60);
+      const rawHashtags=$('#na-hashtags',w).value.split(/[\\s,]+/).map(x=>x.replace(/^#+/,'').trim()).filter(Boolean);
+      if(rawHashtags.some(x=>! /^[\\u0E00-\\u0E7F\\w-]{1,40}$/.test(x)))return toast('แฮชแท็กใช้ตัวอักษรไทย/อังกฤษ ตัวเลข ขีดกลาง หรือ _ เท่านั้น');
+      const hashtags=[...new Set(rawHashtags)].slice(0,12);
+      const youtubeAutoplay=$('#na-autoplay',w).checked;
       if(!title)return toast('กรอกชื่อตอนก่อน');
       if(nextStatus==='scheduled'&&!Number.isFinite(publishAt))return toast('กรุณากำหนดวันและเวลาเผยแพร่');
       if(cover&&!(/^https:\/\//i.test(cover)||/^assets\/novel\/[a-z0-9._-]+$/i.test(cover)))return toast('ภาพปกต้องเป็น URL https:// หรือไฟล์ใน assets/novel/');
@@ -169,7 +178,8 @@
         if(!pageCount)throw new Error('ไม่พบภาพหน้าตอน');
         const rec={
           title,synopsis,cover:cover|| (number===1?'assets/novel/ep1-cover.webp':old?.cover||null),
-          number,pageCount,pageVersion:pageVersion||null,youtubeVideoId,
+          number,pageCount,pageVersion:pageVersion||null,youtubeVideoId,youtubeAutoplay,
+          category,hashtags,
           publishAt:nextStatus==='scheduled'?publishAt:null,status:nextStatus,
           publishStatus:nextStatus==='scheduled'?'queued':null,publishError:null,
           createdAt:old?.createdAt||Date.now(),updatedAt:Date.now(),order:number

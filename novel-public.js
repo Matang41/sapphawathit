@@ -10,6 +10,7 @@
   const fmt = t => t ? new Date(t).toLocaleDateString('th-TH',{year:'numeric',month:'short',day:'numeric'}) : '';
   const dayKey = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replace(/-/g,'');
   let db, guestAuth, visitor = null, settings = {}, episodes = {}, current = null, selectedAmount = 50;
+  let activeCategory = '', activeTag = '';
   const ref = p => db.ref(p);
   const path = (...p) => BASE + '/' + p.join('/');
   const val = async p => (await ref(p).once('value')).val();
@@ -23,7 +24,7 @@
   const safeImage = url => { const v=String(url||''); return /^https:\/\//i.test(v) ? esc(v) : (/^assets\/novel\/[a-z0-9._-]+$/i.test(v) ? esc(v) : (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(v) ? v : '')); };
   function showError(msg){root.innerHTML='<div class="nr-empty">'+esc(msg)+'</div>';}
   function pageShell(){
-    return '<section class="nr-hero"><div class="nr-kicker">SAPPHAWATHIT · VISUAL STORY LIBRARY</div><h1>เรื่องเล่าของพวกเรา<br>ชาวสรรพวาทิต</h1><p>พื้นที่รวบรวมเรื่องราว จินตนาการ และผลงานนิยายภาพของชมรมดนตรีไทย โรงเรียนสรรพวิทยาคม</p><div class="nr-row" style="margin-top:22px"><a class="nr-btn gold" href="#library">เลือกอ่านเรื่อง</a><a class="nr-btn ghost" href="#support">ร่วมสนับสนุนชมรม</a></div></section><section class="nr-featured-wrap" aria-label="เรื่องแนะนำ"><div id="nr-featured-cards" class="nr-featured-list"></div></section><section id="library"><div class="nr-section-head"><div><h2>คลังนิยายภาพ</h2><p>เลือกเรื่องที่สนใจ แล้วอ่านได้โดยไม่ต้องสมัครสมาชิก</p></div></div><div id="nr-series" class="nr-grid"></div></section><section id="support"><div class="nr-section-head"><div><h2>ร่วมสนับสนุนสรรพวาทิต</h2><p>ทุกการสนับสนุนเป็นกำลังใจให้พวกเราได้สร้างสรรค์ผลงานต่อไป</p></div></div>'+supportHTML()+'</section>';
+    return '<section class="nr-hero"><div class="nr-kicker">SAPPHAWATHIT · VISUAL STORY LIBRARY</div><h1>เรื่องเล่าของพวกเรา<br>ชาวสรรพวาทิต</h1><p>พื้นที่รวบรวมเรื่องราว จินตนาการ และผลงานนิยายภาพของชมรมดนตรีไทย โรงเรียนสรรพวิทยาคม</p><div class="nr-row" style="margin-top:22px"><a class="nr-btn gold" href="#library">เลือกอ่านเรื่อง</a><a class="nr-btn ghost" href="#support">ร่วมสนับสนุนชมรม</a><button class="nr-btn ghost" id="nr-share-site" type="button">แชร์ห้องอ่าน</button></div></section><section class="nr-featured-wrap" aria-label="เรื่องแนะนำ"><div id="nr-featured-cards" class="nr-featured-list"></div></section><section id="library"><div class="nr-section-head"><div><h2>คลังนิยายภาพ</h2><p>เลือกเรื่องที่สนใจ แล้วอ่านได้โดยไม่ต้องสมัครสมาชิก</p></div></div><div id="nr-series" class="nr-grid"></div></section><section id="support"><div class="nr-section-head"><div><h2>ร่วมสนับสนุนสรรพวาทิต</h2><p>ทุกการสนับสนุนเป็นกำลังใจให้พวกเราได้สร้างสรรค์ผลงานต่อไป</p></div></div>'+supportHTML()+'</section>';
   }
   function supportHTML(){
     const note=settings.donationPurpose||'เงินที่ได้จากการบริจาคของท่านเราจะจัดเข้ากองทุนของชมรมสรรพวาทิต เพื่อสนับสนุนกิจกรรมของพวกเราชาวสรรพวาทิต';
@@ -52,11 +53,68 @@
       catch(e){console.warn('Featured image unavailable',c.id,e);}
     }));
   }
+  function tagsForEpisode(e){
+    return Array.isArray(e&&e.hashtags)?e.hashtags.map(x=>String(x||'').replace(/^#+/,'').trim()).filter(x=>/^[\\u0E00-\\u0E7F\\w-]{1,40}$/.test(x)).slice(0,12):[];
+  }
+  function categoryForEpisode(e){
+    return String(e&&e.category||'ยังไม่จัดหมวดหมู่').trim().slice(0,60)||'ยังไม่จัดหมวดหมู่';
+  }
+  function episodeShareUrl(id){
+    const u=new URL(window.location.href);u.hash='episode='+encodeURIComponent(id);return u.toString();
+  }
+  function systemShareUrl(){
+    const u=new URL(window.location.href);u.hash='';return u.toString();
+  }
+  async function shareLink(url,title){
+    const data={title:title||'ห้องอ่านนิยายภาพสรรพวาทิต',text:title||'ชวนมาอ่านนิยายภาพของชมรมสรรพวาทิต',url};
+    if(navigator.share){
+      try{await navigator.share(data);return;}
+      catch(e){if(e&&e.name==='AbortError')return;}
+    }
+    try{
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        await navigator.clipboard.writeText(url);
+        alert('คัดลอกลิงก์เรียบร้อยแล้ว สามารถนำไปส่งต่อได้เลย');
+        return;
+      }
+    }catch(e){}
+    window.prompt('คัดลอกลิงก์นี้เพื่อแชร์',url);
+  }
+  function tagMarkup(tag){
+    return '<a class="nr-tag" href="#tag='+encodeURIComponent(tag)+'">#'+esc(tag)+'</a>';
+  }
   function renderList(){
-    const list=Object.entries(episodes||{}).map(([key,e])=>({...e,id:key})).filter(e=>e.status==='published'&&(+e.publishedAt||0)<=Date.now()).sort((a,b)=>(a.order||0)-(b.order||0)||(+b.publishedAt||0)-(+a.publishedAt||0));
-    const host=document.getElementById('nr-series');if(!host)return;
-    if(!list.length){host.innerHTML='<div class="nr-empty" style="grid-column:1/-1">ยังไม่มีตอนที่เผยแพร่ในขณะนี้<br><span class="nr-small">ติดตามผลงานของชมรมสรรพวาทิตได้ที่นี่</span></div>';return;}
-    host.innerHTML=list.map(e=>{const cover=e.cover||(Number(e.number)===1?'assets/novel/ep1-cover.webp':'');return '<article class="nr-card"><a href="#episode='+encodeURIComponent(e.id)+'" style="text-decoration:none;color:inherit">'+(safeImage(cover)?'<img class="nr-cover" loading="lazy" src="'+safeImage(cover)+'" alt="">':'<div class="nr-cover nr-cover-empty">SPW</div>')+'<div class="nr-card-body"><div class="nr-kicker">EPISODE '+esc(e.number||'—')+'</div><h3>'+esc(e.title)+'</h3><p class="nr-muted">'+esc(e.synopsis||'')+'</p><span class="nr-small">เผยแพร่ '+fmt(e.publishedAt)+'</span></div></a></article>';}).join('');
+    const all=Object.entries(episodes||{}).map(([key,e])=>({...e,id:key}))
+      .filter(e=>e.status==='published'&&(+e.publishedAt||0)<=Date.now())
+      .sort((a,b)=>(a.order||0)-(b.order||0)||(+b.publishedAt||0)-(+a.publishedAt||0));
+    const host=document.getElementById('nr-series'),filterHost=document.getElementById('nr-library-filters');
+    if(!host)return;
+    const categories=[...new Set(all.map(categoryForEpisode))].sort((a,b)=>a.localeCompare(b,'th'));
+    const tags=[...new Set(all.flatMap(tagsForEpisode))].sort((a,b)=>a.localeCompare(b,'th'));
+    let shown=all;
+    if(activeCategory)shown=shown.filter(e=>categoryForEpisode(e)===activeCategory);
+    if(activeTag)shown=shown.filter(e=>tagsForEpisode(e).includes(activeTag));
+    if(filterHost){
+      filterHost.innerHTML='<div class="nr-filter-line"><b>หมวดหมู่</b><a class="nr-chip '+(!activeCategory?'active':'')+'" href="#library">ทั้งหมด</a>'+categories.map(c=>'<a class="nr-chip '+(activeCategory===c?'active':'')+'" href="#category='+encodeURIComponent(c)+'">'+esc(c)+'</a>').join('')+'</div>'+
+        (tags.length?'<div class="nr-filter-line"><b>แฮชแท็ก</b>'+tags.slice(0,30).map(t=>tagMarkup(t).replace('class="nr-tag"','class="nr-chip nr-hashtag '+(activeTag===t?'active':'')+'"')).join('')+'</div>':'')+
+        ((activeCategory||activeTag)?'<div class="nr-filter-current">กำลังกรอง: '+(activeCategory?'<span>'+esc(activeCategory)+'</span>':'')+(activeTag?'<span>#'+esc(activeTag)+'</span>':'')+' <a href="#library">ล้างตัวกรอง</a></div>':'');
+    }
+    if(!all.length){host.innerHTML='<div class="nr-empty" style="grid-column:1/-1">ยังไม่มีตอนที่เผยแพร่ในขณะนี้<br><span class="nr-small">ติดตามผลงานของชมรมสรรพวาทิตได้ที่นี่</span></div>';return;}
+    if(!shown.length){host.innerHTML='<div class="nr-empty" style="grid-column:1/-1">ยังไม่พบตอนในหมวดหมู่หรือแฮชแท็กนี้</div>';return;}
+    const grouped=new Map();
+    shown.forEach(e=>{const category=categoryForEpisode(e);if(!grouped.has(category))grouped.set(category,[]);grouped.get(category).push(e);});
+    host.innerHTML=[...grouped.entries()].map(([category,items])=>
+      '<section class="nr-category-group"><div class="nr-category-heading"><h3>'+esc(category)+'</h3><span>'+items.length+' ตอน</span></div><div class="nr-grid">'+items.map(e=>{
+        const cover=e.cover||(Number(e.number)===1?'assets/novel/ep1-cover.webp':'');
+        const tags=tagsForEpisode(e);
+        return '<article class="nr-card"><a href="#episode='+encodeURIComponent(e.id)+'" style="text-decoration:none;color:inherit">'+
+          (safeImage(cover)?'<img class="nr-cover" loading="lazy" src="'+safeImage(cover)+'" alt="">':'<div class="nr-cover nr-cover-empty">SPW</div>')+
+          '<div class="nr-card-body"><div class="nr-kicker">EPISODE '+esc(e.number||'—')+'</div><h3>'+esc(e.title)+'</h3><p class="nr-muted">'+esc(e.synopsis||'')+'</p><span class="nr-small">เผยแพร่ '+fmt(e.publishedAt)+'</span></div></a>'+
+          (tags.length?'<div class="nr-card-tags">'+tags.map(tagMarkup).join('')+'</div>':'')+
+          '<div class="nr-card-actions"><button type="button" class="nr-share-episode" data-share-episode="'+esc(e.id)+'">↗ แชร์ลิงก์ตอนนี้</button></div></article>';
+      }).join('')+'</div></section>'
+    ).join('');
+    host.querySelectorAll('[data-share-episode]').forEach(btn=>btn.addEventListener('click',()=>shareLink(episodeShareUrl(btn.dataset.shareEpisode),'EP.'+(shown.find(e=>e.id===btn.dataset.shareEpisode)?.number||'')+' · '+(shown.find(e=>e.id===btn.dataset.shareEpisode)?.title||'นิยายภาพสรรพวาทิต'))));
   }
   async function openEpisode(eid){
     const e=episodes[eid];if(!e||e.status!=='published'||(+e.publishedAt||0)>Date.now()){location.hash='#library';return;}
@@ -74,11 +132,31 @@
     const counts={};Object.values(e.reactions||{}).forEach(x=>{if(x&&x.emoji)counts[x.emoji]=(counts[x.emoji]||0)+1;});
     const my=visitor&&e.reactions[visitor]?e.reactions[visitor].emoji:'', emoji=['😍','💜','👏','😂','🥹'];
     const youtubeId=/^[A-Za-z0-9_-]{11}$/.test(String(e.youtubeVideoId||''))?e.youtubeVideoId:'';
-    const music=youtubeId?'<section class="nr-panel nr-music"><div class="nr-kicker">SOUNDTRACK</div><h3>เพลงประกอบตอนนี้</h3><div class="nr-video"><iframe src="https://www.youtube-nocookie.com/embed/'+youtubeId+'?playsinline=1&rel=0" title="เพลงประกอบ '+esc(e.title)+'" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div><a class="nr-small" href="https://www.youtube.com/watch?v='+youtubeId+'" target="_blank" rel="noopener noreferrer">เปิดเพลงนี้บน YouTube</a></section>':'';
+    const autoplay=e.youtubeAutoplay!==false;
+    const ytParams='playsinline=1&rel=0&controls=1&enablejsapi=1&origin='+encodeURIComponent(location.origin)+'&autoplay='+(autoplay?'1':'0')+'&mute='+(autoplay?'1':'0');
+    const music=youtubeId?'<section class="nr-panel nr-music"><div class="nr-kicker">SOUNDTRACK</div><h3>เพลงประกอบตอนนี้</h3><div class="nr-video"><iframe id="nr-youtube-player" src="https://www.youtube-nocookie.com/embed/'+youtubeId+'?'+ytParams+'" title="เพลงประกอบ '+esc(e.title)+'" loading="eager" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div><div class="nr-music-actions"><button type="button" class="nr-btn gold" id="nr-music-enable">'+(autoplay?'เปิดเสียง / เล่นเพลง':'เล่นเพลงประกอบ')+'</button><button type="button" class="nr-btn ghost" id="nr-music-pause">หยุดเพลง</button></div><p class="nr-small" id="nr-music-status">'+(autoplay?'ระบบกำลังพยายามเริ่มเพลงอัตโนมัติแบบปิดเสียง หากต้องการฟังเสียงให้แตะ “เปิดเสียง / เล่นเพลง”':'แตะ “เล่นเพลงประกอบ” เพื่อเริ่มฟังเพลง')+'</p><a class="nr-small" href="https://www.youtube.com/watch?v='+youtubeId+'" target="_blank" rel="noopener noreferrer">เปิดเพลงนี้บน YouTube</a></section>':'';
     const reaction=settings.reactionsEnabled===false?'':'<section class="nr-panel"><h3>ตอนนี้ทำให้คุณรู้สึกอย่างไร?</h3>'+(visitor?'<div class="nr-reacts">'+emoji.map(x=>'<button class="nr-react" data-emoji="'+x+'" aria-pressed="'+(my===x)+'" title="แสดงความรู้สึก '+x+'">'+x+' <small>'+((counts[x]||0)||'')+'</small></button>').join('')+'</div>':'<p class="nr-muted">ระบบแสดงความรู้สึกยังไม่พร้อม กรุณาลองใหม่ภายหลัง</p>')+'</section>';
     const comments=settings.commentsEnabled===false?'':'<section class="nr-panel"><h3>ความคิดเห็นของผู้อ่าน</h3><p class="nr-muted">ความคิดเห็นจะแสดงหลังผู้ดูแลตรวจสอบแล้ว</p>'+(visitor?'<form id="nr-comment-form"><div class="nr-field"><label for="nr-comment-name">ชื่อที่แสดง (ไม่บังคับ)</label><input id="nr-comment-name" maxlength="40" placeholder="ไม่ระบุชื่อก็ได้"></div><div class="nr-field"><label for="nr-comment-text">เขียนความคิดเห็น</label><textarea id="nr-comment-text" maxlength="500" required placeholder="แบ่งปันความรู้สึกหลังอ่านเรื่องนี้"></textarea></div><button class="nr-btn" type="submit">ส่งความคิดเห็น</button></form>':'<p class="nr-muted">ระบบความคิดเห็นยังไม่พร้อม กรุณาลองใหม่ภายหลัง</p>')+'<div id="nr-comments">'+Object.values(e.comments||{}).sort((a,b)=>(b.at||0)-(a.at||0)).map(c=>'<div class="nr-comment"><b>'+esc(c.name||'ผู้สนับสนุน')+'</b><div>'+esc(c.text||'')+'</div><div class="nr-small">'+fmt(c.at)+'</div></div>').join('')+'</div></section>';
-    root.innerHTML='<a class="nr-back" href="#library">← กลับคลังนิยายภาพ</a><header class="nr-episode-head"><div class="nr-kicker">SAPPHAWATHIT · EPISODE '+esc(e.number||'')+'</div><h1>'+esc(e.title)+'</h1><p class="nr-muted">'+esc(e.synopsis||'')+'</p></header>'+music+'<div class="nr-pages">'+pageHTML+'</div><div class="nr-row" style="justify-content:space-between;margin:14px 0"><span class="nr-small">จำนวน '+e.pages.length+' หน้า · อ่านจากบนลงล่าง</span><a class="nr-btn ghost" href="#support">สนับสนุนผู้สร้าง</a></div>'+reaction+comments;
+    const category=categoryForEpisode(e),episodeTags=tagsForEpisode(e);
+    const taxonomy='<div class="nr-taxonomy"><a class="nr-chip" href="#category='+encodeURIComponent(category)+'">'+esc(category)+'</a>'+episodeTags.map(tagMarkup).join('')+'</div>';
+    root.innerHTML='<a class="nr-back" href="#library">← กลับคลังนิยายภาพ</a><header class="nr-episode-head"><div class="nr-kicker">SAPPHAWATHIT · EPISODE '+esc(e.number||'')+'</div><h1>'+esc(e.title)+'</h1><p class="nr-muted">'+esc(e.synopsis||'')+'</p>'+taxonomy+'<div class="nr-row nr-episode-actions"><button class="nr-btn ghost" type="button" id="nr-share-episode">↗ แชร์ลิงก์ตอนนี้</button></div></header>'+music+'<div class="nr-pages">'+pageHTML+'</div><div class="nr-row" style="justify-content:space-between;margin:14px 0"><span class="nr-small">จำนวน '+e.pages.length+' หน้า · อ่านจากบนลงล่าง</span><a class="nr-btn ghost" href="#support">สนับสนุนผู้สร้าง</a></div>'+reaction+comments;
     root.querySelectorAll('[data-emoji]').forEach(btn=>btn.addEventListener('click',()=>sendReaction(btn.dataset.emoji)));
+    const shareButton=document.getElementById('nr-share-episode');
+    if(shareButton)shareButton.addEventListener('click',()=>shareLink(episodeShareUrl(e.id),'EP.'+(e.number||'')+' · '+e.title));
+    const musicButton=document.getElementById('nr-music-enable');
+    if(musicButton)musicButton.addEventListener('click',()=>{
+      const frame=document.getElementById('nr-youtube-player');
+      if(frame&&frame.contentWindow){
+        frame.contentWindow.postMessage(JSON.stringify({event:'command',func:'unMute',args:[]}), 'https://www.youtube-nocookie.com');
+        frame.contentWindow.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}), 'https://www.youtube-nocookie.com');
+        const status=document.getElementById('nr-music-status');if(status)status.textContent='ส่งคำสั่งเปิดเสียงและเล่นเพลงแล้ว หากยังไม่ดังให้แตะปุ่มเล่นบนกรอบ YouTube อีกครั้ง';
+      }
+    });
+    const pauseButton=document.getElementById('nr-music-pause');
+    if(pauseButton)pauseButton.addEventListener('click',()=>{
+      const frame=document.getElementById('nr-youtube-player');
+      if(frame&&frame.contentWindow)frame.contentWindow.postMessage(JSON.stringify({event:'command',func:'pauseVideo',args:[]}), 'https://www.youtube-nocookie.com');
+    });
     const form=document.getElementById('nr-comment-form');if(form)form.addEventListener('submit',sendComment);
   }
   async function sendReaction(emoji){
@@ -113,8 +191,14 @@
     }catch(e){alert('ส่งรายการไม่สำเร็จ: '+(e.message||e));btn.disabled=false;}
   }
   function route(){
-    if((location.hash||'').startsWith('#episode=')){openEpisode(decodeURIComponent(location.hash.slice(9)));return;}
-    root.innerHTML=pageShell();renderList();renderFeatured().catch(e=>console.warn('Featured cards could not be loaded',e));const b=document.getElementById('nr-donation-open');if(b)b.onclick=donationForm;
+    const hash=location.hash||'';
+    if(hash.startsWith('#episode=')){openEpisode(decodeURIComponent(hash.slice(9)));return;}
+    activeCategory='';activeTag='';
+    if(hash.startsWith('#category='))activeCategory=decodeURIComponent(hash.slice(10));
+    if(hash.startsWith('#tag='))activeTag=decodeURIComponent(hash.slice(5)).replace(/^#+/,'');
+    root.innerHTML=pageShell();renderList();renderFeatured().catch(e=>console.warn('Featured cards could not be loaded',e));
+    const donate=document.getElementById('nr-donation-open');if(donate)donate.onclick=donationForm;
+    const share=document.getElementById('nr-share-site');if(share)share.onclick=()=>shareLink(systemShareUrl(),'ห้องอ่านนิยายภาพสรรพวาทิต');
   }
   async function boot(){
     try{
