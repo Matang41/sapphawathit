@@ -83,16 +83,23 @@ for (const [id, episode] of Object.entries(drafts)) {
       order: Number(episode.order) || Number(episode.number) || 1
     };
 
-    const updates = {};
-    updates["c/spw/public/novelReader/episodes/" + id] = publicEpisode;
-    updates["c/spw/public/novelReader/pages/" + id] = orderedPages;
-    updates["c/spw/novelDrafts/episodes/" + id + "/status"] = "published";
-    updates["c/spw/novelDrafts/episodes/" + id + "/publishStatus"] = "published";
-    updates["c/spw/novelDrafts/episodes/" + id + "/publishError"] = null;
-    updates["c/spw/novelDrafts/episodes/" + id + "/publishedAt"] = now;
-    updates["c/spw/novelDrafts/episodes/" + id + "/lastPublishAttemptAt"] = now;
+    const publicPagesRef = db.ref("c/spw/public/novelReader/pages/" + id);
+    // Write each image page in a separate RTDB request to avoid one large
+    // multi-location update exceeding the request-size limit.
+    await publicPagesRef.remove();
+    for (const pageNo of Object.keys(orderedPages).sort((a, b) => Number(a) - Number(b))) {
+      await publicPagesRef.child(pageNo).set(orderedPages[pageNo]);
+    }
 
-    await root.update(updates);
+    // Publish episode metadata only after all page images have been copied.
+    await db.ref("c/spw/public/novelReader/episodes/" + id).set(publicEpisode);
+    await episodeRef.update({
+      status: "published",
+      publishStatus: "published",
+      publishError: null,
+      publishedAt: now,
+      lastPublishAttemptAt: now
+    });
     published += 1;
     console.log("Published scheduled episode:", id, publicEpisode.title);
   } catch (error) {

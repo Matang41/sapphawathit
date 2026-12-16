@@ -1,6 +1,11 @@
 name: Publish scheduled Sapphawathit novels
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/publish-novels.yml"
+      - "scripts/publish-novels.mjs"
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
