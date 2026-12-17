@@ -1,5 +1,6 @@
 import admin from "firebase-admin";
 import sharp from "sharp";
+import { createHash } from "node:crypto";
 
 const rawServiceAccount = process.env.FIREBASE_SERVICE_ACCOUNT;
 const databaseURL = process.env.FIREBASE_DATABASE_URL;
@@ -14,30 +15,32 @@ admin.initializeApp({
 });
 
 const db = admin.database();
-const escapeXml = value => String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
-
-async function embedCopyrightWatermark(dataUrl, episode) {
+async function embedCopyrightWatermark(dataUrl) {
   const comma = dataUrl.indexOf(",");
   const supported = ["data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,"].some(prefix => dataUrl.startsWith(prefix));
-  if (comma < 0 || !supported) throw new Error("รูปแบบภาพไม่รองรับสำหรับใส่ลายน้ำ");
+  if (comma < 0 || !supported) throw new Error("รูปแบบภาพไม่รองรับสำหรับใส่ตราสัญลักษณ์");
   const input = Buffer.from(dataUrl.slice(comma + 1), "base64");
   const metadata = await sharp(input).metadata();
   const width = Number(metadata.width) || 0;
   const height = Number(metadata.height) || 0;
-  if (!width || !height || width * height > 18000000) throw new Error("ขนาดภาพเกินขีดจำกัดสำหรับใส่ลายน้ำ");
-  const episodeLabel = "EP." + (Number(episode.number) || 1);
-  const mark = escapeXml("© SAPPHAWATHIT · OFFICIAL READER · " + episodeLabel + " · NO REPOST");
-  const fontSize = Math.max(22, Math.min(54, Math.round(width / 40)));
-  const tileWidth = Math.max(700, fontSize * 22);
-  const tileHeight = Math.max(360, fontSize * 9);
-  const svgText = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '"><defs><pattern id="wm" width="' + tileWidth + '" height="' + tileHeight + '" patternUnits="userSpaceOnUse" patternTransform="rotate(-28)"><text x="0" y="' + (fontSize * 3) + '" font-family="Arial,sans-serif" font-size="' + fontSize + '" font-weight="700" fill="#ffffff" fill-opacity=".28" stroke="#221127" stroke-opacity=".48" stroke-width="2">' + mark + '</text><text x="' + Math.round(tileWidth/2) + '" y="' + (fontSize * 7) + '" font-family="Arial,sans-serif" font-size="' + fontSize + '" font-weight="700" fill="#ffffff" fill-opacity=".28" stroke="#221127" stroke-opacity=".48" stroke-width="2">' + mark + '</text></pattern></defs><rect width="100%" height="100%" fill="url(#wm)"/><rect x="' + Math.max(0,width-350) + '" y="' + Math.max(0,height-58) + '" width="330" height="40" rx="8" fill="#251329" fill-opacity=".66"/><text x="' + (width-34) + '" y="' + (height-32) + '" text-anchor="end" font-family="Arial,sans-serif" font-size="20" font-weight="700" fill="#ffffff">© SAPPHAWATHIT · ' + episodeLabel + '</text></svg>';
-  const svg = Buffer.from(svgText);
-  for (const quality of [90, 86, 82, 78, 74]) {
-    const output = await sharp(input).rotate().composite([{ input: svg }]).webp({ quality, effort: 4 }).toBuffer();
+  if (!width || !height || width * height > 18000000) throw new Error("ขนาดภาพเกินขีดจำกัดสำหรับประทับตรา");
+  const badgeHeight = Math.max(25, Math.round(width * 0.038));
+  const padding = Math.max(8, Math.round(width * 0.012));
+  const logoSize = Math.max(18, Math.round(badgeHeight * 0.70));
+  const badgeWidth = Math.max(82, logoSize + 58);
+  const logo = await sharp("icons/logo-mark-512.png").resize({ width: logoSize, height: logoSize, fit: "contain" }).png().toBuffer();
+  const badgeSvg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="' + badgeWidth + '" height="' + badgeHeight + '"><rect width="100%" height="100%" fill="#231428" fill-opacity=".48"/><text x="' + (logoSize + 12) + '" y="' + Math.round(badgeHeight * .68) + '" font-family="Arial,sans-serif" font-size="' + Math.max(10, Math.round(badgeHeight * .43)) + '" font-weight="700" fill="#ffffff" fill-opacity=".94">© SPW</text></svg>');
+  const left = Math.max(0, width - badgeWidth - padding);
+  const top = Math.max(0, height - badgeHeight - padding);
+  for (const quality of [92, 88, 84, 80, 76]) {
+    const output = await sharp(input).composite([
+      { input: badgeSvg, left, top },
+      { input: logo, left: left + 6, top: top + Math.round((badgeHeight - logoSize) / 2) }
+    ]).webp({ quality, effort: 4 }).toBuffer();
     const encoded = "data:image/webp;base64," + output.toString("base64");
     if (encoded.length <= 2200000) return encoded;
   }
-  throw new Error("ภาพหลังใส่ลายน้ำยังใหญ่เกินกำหนด กรุณาลดขนาดภาพต้นฉบับ");
+  throw new Error("ภาพหลังประทับตรายังใหญ่เกินกำหนด กรุณาลดขนาดภาพต้นฉบับ");
 }
 
 const root = db.ref();
@@ -141,16 +144,46 @@ for (const [id, episode] of Object.entries(drafts)) {
 
     const publicEpisodeRef = db.ref("c/spw/public/novelReader/episodes/" + id);
     const oldPublic = (await publicEpisodeRef.get()).val() || null;
+    const evidenceRef = db.ref("c/spw/novelDrafts/copyrightEvidence/" + id);
+    const oldEvidence = (await evidenceRef.get()).val() || null;
+    const evidencePages = [];
     const publicPagesRef = db.ref("c/spw/public/novelReader/pages/" + id + "/" + publicPageVersion);
     // Copy to an isolated version. Keep the previously published page set
     // intact until every new page has been written and metadata is switched.
     for (let i = 0; i < Object.keys(orderedPages).length; i += 1) {
       const pageNo = String(i + 1);
-      const protectedPage = await embedCopyrightWatermark(orderedPages[pageNo], episode);
+      const originalBytes = Buffer.from(orderedPages[pageNo].slice(orderedPages[pageNo].indexOf(",") + 1), "base64");
+      const originalSha256 = createHash("sha256").update(originalBytes).digest("hex");
+      const protectedPage = await embedCopyrightWatermark(orderedPages[pageNo]);
+      const publishedBytes = Buffer.from(protectedPage.slice(protectedPage.indexOf(",") + 1), "base64");
+      const publishedSha256 = createHash("sha256").update(publishedBytes).digest("hex");
+      evidencePages.push({ page: i + 1, originalSha256, publishedSha256 });
       await publicPagesRef.child(pageNo).set(protectedPage);
     }
 
-    // Publish episode metadata only after all page images have been copied.
+    // Save private SHA-256 provenance before switching the public episode pointer.
+    const evidenceRecord = {
+      schemaVersion: 1,
+      status: "prepared",
+      algorithm: "SHA-256",
+      copyrightOwner: "ชมรมดนตรีไทยสรรพวาทิต โรงเรียนสรรพวิทยาคม",
+      episodeId: id,
+      episodeTitle: String(episode.title || ""),
+      episodeNumber: Number(episode.number) || 1,
+      seriesId: String(episode.seriesId || ""),
+      seriesTitle: String(episode.seriesTitle || ""),
+      pageCount: pageKeys.length,
+      sourcePath: "c/spw/novelDraftPages/" + id,
+      sourcePageVersion: episode.pageVersion || null,
+      publishedPageVersion: publicPageVersion,
+      pages: evidencePages,
+      createdAt: oldEvidence && oldEvidence.createdAt || now,
+      recordedAt: now,
+      publishedAt: now
+    };
+    await evidenceRef.set(evidenceRecord);
+
+    // Publish episode metadata only after all page images and evidence are ready.
     await publicEpisodeRef.set(publicEpisode);
     await episodeRef.update({
       status: "published",
@@ -159,6 +192,7 @@ for (const [id, episode] of Object.entries(drafts)) {
       publishedAt: now,
       lastPublishAttemptAt: now
     });
+    await evidenceRef.update({ status: "published", recordedAt: Date.now(), publishedAt: now });
     if (oldPublic && oldPublic.pageVersion && oldPublic.pageVersion !== publicPageVersion) {
       try {
         await db.ref("c/spw/public/novelReader/pages/" + id + "/" + oldPublic.pageVersion).remove();
