@@ -151,3 +151,10 @@ body.nr-sheet-open{overflow:hidden}
   .nr-donation-overlay:not(:empty){align-items:center}
   .nr-donation-sheet{border-radius:24px;max-height:88dvh}
 }
+
+/* Persistent soundtrack player: kept mounted outside the music drawer. */
+.nr-music-player-host{position:fixed;left:-10000px;top:0;width:200px;height:200px;overflow:hidden;opacity:.001;pointer-events:none;z-index:-1}
+.nr-music-player-host iframe{display:block;width:200px;height:200px;border:0}
+.nr-music-status{margin:10px 0;padding:10px 12px;border-radius:10px;background:#f5edf5;color:#67546a;font-size:12px;line-height:1.6}
+.nr-music-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.nr-music-actions .nr-btn{min-height:42px}
