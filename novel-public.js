@@ -184,7 +184,7 @@
   }
   function readerToolbarHTML(episode,hasMusic,hasCommunity){
     const count=Object.keys(episode.comments||{}).length;
-    return '<div class="nr-reader-toolbar"><a class="nr-reader-back" href="#library" aria-label="กลับคลังนิยายภาพ">← <span>คลังเรื่อง</span></a><div class="nr-reader-title"><span>EP.'+esc(episode.number||'—')+'</span><b>'+esc(episode.seriesTitle||episode.title||'ห้องอ่านนิยายภาพ')+'</b></div><div class="nr-reader-actions">'+(hasMusic?'<button type="button" class="nr-tool-btn" id="nr-open-music" aria-label="เพลงประกอบ">♫ <span>เพลง</span></button>':'')+(hasCommunity?'<button type="button" class="nr-tool-btn" id="nr-open-comments" aria-label="ความคิดเห็น">☰ <span>คุยกัน</span>'+(count?'<i>'+count+'</i>':'')+'</button>':'')+'<button type="button" class="nr-tool-btn nr-tool-donate" id="nr-open-donation">♡ <span>สนับสนุน</span></button><button type="button" class="nr-tool-btn" id="nr-reader-fullscreen" aria-label="เต็มจอ">⛶ <span>เต็มจอ</span></button></div></div>';
+    return '<div class="nr-reader-toolbar"><a class="nr-reader-back" href="#library" aria-label="กลับคลังนิยายภาพ">← <span>คลังเรื่อง</span></a><div class="nr-reader-title"><span>EP.'+esc(episode.number||'—')+'</span><b>'+esc(episode.seriesTitle||episode.title||'ห้องอ่านนิยายภาพ')+'</b></div><div class="nr-reader-actions">'+(hasCommunity?'<button type="button" class="nr-tool-btn" id="nr-open-comments" aria-label="ความคิดเห็น">☰ <span>คุยกัน</span>'+(count?'<i>'+count+'</i>':'')+'</button>':'')+'<button type="button" class="nr-tool-btn nr-tool-donate" id="nr-open-donation">♡ <span>สนับสนุน</span></button><button type="button" class="nr-tool-btn" id="nr-reader-fullscreen" aria-label="เต็มจอ">⛶ <span>เต็มจอ</span></button></div></div>';
   }
   function donationTeaserHTML(){
     const levels=[[20,'ส่งกำลังใจ'],[50,'ร่วมเติมทุน'],[100,'ช่วยสร้างผลงาน']];
@@ -212,16 +212,37 @@
       if(active&&active.contentWindow)active.contentWindow.postMessage(payload,'https://www.youtube-nocookie.com');
     },delay));
   }
+  function setImageMusicButton(active){
+    const button=document.getElementById('nr-image-music-toggle');
+    if(!button)return;
+    button.setAttribute('aria-pressed',String(active));
+    button.textContent=active?'♫ ปิดเพลง':'♫ เปิดเสียงเพลง';
+  }
   function enableMusicSound(){
     sendMusicCommand('unMute');
     sendMusicCommand('playVideo');
+    setImageMusicButton(true);
     const status=document.getElementById('nr-music-status');
     if(status)status.textContent='ส่งคำสั่งเปิดเสียงแล้ว หากยังไม่ได้ยิน ให้แตะปุ่มเล่นใน YouTube หรือเปิดเพลงบน YouTube';
   }
   function pauseMusic(){
     sendMusicCommand('pauseVideo');
+    setImageMusicButton(false);
     const status=document.getElementById('nr-music-status');
     if(status)status.textContent='หยุดเพลงแล้ว · กดเปิดเสียงเพลงเพื่อเล่นต่อ';
+  }
+  function toggleImageMusic(){
+    const button=document.getElementById('nr-image-music-toggle');
+    if(button&&button.getAttribute('aria-pressed')==='true')pauseMusic();
+    else enableMusicSound();
+  }
+  function installComicImageGuards(){
+    const blockImageMenu=event=>{
+      const target=event.target;
+      if(target&&typeof target.closest==='function'&&target.closest('img.nr-page'))event.preventDefault();
+    };
+    document.addEventListener('contextmenu',blockImageMenu,true);
+    document.addEventListener('dragstart',blockImageMenu,true);
   }
   function readerCommentsSheetHTML(episode){
     const e=episode,counts={};
@@ -260,14 +281,18 @@
   }
   function renderEpisode(){
     document.body.classList.add('nr-reading-mode');
-    const e=current,pageHTML=(e.pages||[]).map((src,i)=>'<img class="nr-page" loading="'+(i<2?'eager':'lazy')+'" src="'+safeImage(src)+'" alt="'+esc(e.title)+' หน้า '+(i+1)+'">').join('');
-    const hasMusic=/^[A-Za-z0-9_-]{11}$/.test(String(e.youtubeVideoId||'')),hasCommunity=settings.commentsEnabled!==false||settings.reactionsEnabled!==false;
+    const e=current,hasMusic=/^[A-Za-z0-9_-]{11}$/.test(String(current.youtubeVideoId||'')),hasCommunity=settings.commentsEnabled!==false||settings.reactionsEnabled!==false;
+    const pageHTML=(e.pages||[]).map((src,i)=>{
+      const image='<img class="nr-page" draggable="false" loading="'+(i<2?'eager':'lazy')+'" src="'+safeImage(src)+'" alt="'+esc(e.title)+' หน้า '+(i+1)+'">';
+      return i===0&&hasMusic?'<div class="nr-first-page-wrap">'+image+'<button type="button" class="nr-image-music-btn" id="nr-image-music-toggle" aria-pressed="false" aria-label="เปิดหรือปิดเพลงประกอบ">♫ เปิดเสียงเพลง</button></div>':image;
+    }).join('');
+    const musicPrompt=hasMusic?'<div class="nr-music-prompt">♫ อย่าลืมเปิดเสียงเพลง เพื่อเพิ่มอรรถรสในการอ่าน</div>':'';
     const category=categoryForEpisode(e),episodeTags=tagsForEpisode(e);
     const taxonomy='<div class="nr-taxonomy"><a class="nr-chip" href="#category='+encodeURIComponent(category)+'">'+esc(category)+'</a>'+episodeTags.map(tagMarkup).join('')+'</div>';
-    root.innerHTML=readerToolbarHTML(e,hasMusic,hasCommunity)+'<div class="nr-reader-content"><header class="nr-episode-head"><div class="nr-kicker">SAPPHAWATHIT · EPISODE '+esc(e.number||'')+'</div><h1>'+esc(e.title)+'</h1><p class="nr-muted">'+esc(e.synopsis||'')+'</p>'+taxonomy+'<button class="nr-share-episode" type="button" id="nr-share-episode">↗ แชร์ลิงก์ตอนนี้</button></header><div class="nr-pages">'+pageHTML+'</div><div class="nr-copyright-note">© สงวนลิขสิทธิ์ · ชมรมดนตรีไทยสรรพวาทิต โรงเรียนสรรพวิทยาคม</div>'+seriesNavigationHTML(e)+donationTeaserHTML()+'</div>'+readerMusicSheetHTML(e)+readerCommentsSheetHTML(e)+readerMusicPlayerHTML(e)+'<div id="nr-donation-form"></div>';
+    root.innerHTML=readerToolbarHTML(e,hasMusic,hasCommunity)+'<div class="nr-reader-content"><header class="nr-episode-head"><div class="nr-kicker">SAPPHAWATHIT · EPISODE '+esc(e.number||'')+'</div><h1>'+esc(e.title)+'</h1><p class="nr-muted">'+esc(e.synopsis||'')+'</p>'+taxonomy+'<button class="nr-share-episode" type="button" id="nr-share-episode">↗ แชร์ลิงก์ตอนนี้</button></header><div class="nr-pages">'+musicPrompt+pageHTML+'</div><div class="nr-copyright-note">© สงวนลิขสิทธิ์ · ชมรมดนตรีไทยสรรพวาทิต โรงเรียนสรรพวิทยาคม</div>'+seriesNavigationHTML(e)+donationTeaserHTML()+'</div>'+readerMusicSheetHTML(e)+readerCommentsSheetHTML(e)+readerMusicPlayerHTML(e)+'<div id="nr-donation-form"></div>';
     root.querySelectorAll('[data-emoji]').forEach(btn=>btn.addEventListener('click',()=>sendReaction(btn.dataset.emoji)));
     root.querySelectorAll('[data-close-sheet]').forEach(btn=>btn.addEventListener('click',()=>closeReaderSheet(btn.closest('.nr-reader-sheet'))));
-    const musicButton=document.getElementById('nr-open-music');if(musicButton)musicButton.addEventListener('click',()=>{openReaderSheet('nr-music-sheet');enableMusicSound();});
+    const imageMusicButton=document.getElementById('nr-image-music-toggle');if(imageMusicButton)imageMusicButton.addEventListener('click',toggleImageMusic);
     const unmuteButton=document.getElementById('nr-music-unmute');if(unmuteButton)unmuteButton.addEventListener('click',enableMusicSound);
     const pauseMusicButton=document.getElementById('nr-music-pause');if(pauseMusicButton)pauseMusicButton.addEventListener('click',pauseMusic);
     const commentsButton=document.getElementById('nr-open-comments');if(commentsButton)commentsButton.addEventListener('click',()=>openReaderSheet('nr-comments-sheet'));
@@ -363,5 +388,5 @@
       window.addEventListener('hashchange',route);
     }catch(e){showError('เปิดห้องอ่านไม่สำเร็จ: '+(e.message||e));}
   }
-  document.addEventListener('DOMContentLoaded',()=>{document.addEventListener('fullscreenchange',syncFullscreenButton);boot();});
+  document.addEventListener('DOMContentLoaded',()=>{installComicImageGuards();document.addEventListener('fullscreenchange',syncFullscreenButton);boot();});
 })();
