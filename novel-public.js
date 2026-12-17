@@ -28,9 +28,9 @@
     return '<section class="nr-hero"><div class="nr-kicker">SAPPHAWATHIT · VISUAL STORY LIBRARY</div><h1>เรื่องเล่าของพวกเรา<br>ชาวสรรพวาทิต</h1><p>พื้นที่รวบรวมเรื่องราว จินตนาการ และผลงานนิยายภาพของชมรมดนตรีไทย โรงเรียนสรรพวิทยาคม</p><div class="nr-row" style="margin-top:22px"><a class="nr-btn gold" href="#library">เลือกอ่านเรื่อง</a><a class="nr-btn ghost" href="#support">ร่วมสนับสนุนชมรม</a><button class="nr-btn ghost" id="nr-share-site" type="button">แชร์ห้องอ่าน</button></div></section><section class="nr-featured-wrap" aria-label="เรื่องแนะนำ"><div id="nr-featured-cards" class="nr-featured-list"></div></section><section id="library"><div class="nr-section-head"><div><h2>คลังนิยายภาพ</h2><p>เลือกเรื่องที่สนใจ แล้วอ่านได้โดยไม่ต้องสมัครสมาชิก</p></div></div><div id="nr-library-filters" class="nr-library-filters"></div><div id="nr-series" class="nr-grid"></div></section><section id="support"><div class="nr-section-head"><div><h2>ร่วมสนับสนุนสรรพวาทิต</h2><p>ทุกการสนับสนุนเป็นกำลังใจให้พวกเราได้สร้างสรรค์ผลงานต่อไป</p></div></div>'+supportHTML()+'</section>';
   }
   function supportHTML(){
-    const note=settings.donationPurpose||'เงินที่ได้จากการบริจาคของท่านเราจะจัดเข้ากองทุนของชมรมสรรพวาทิต เพื่อสนับสนุนกิจกรรมของพวกเราชาวสรรพวาทิต';
-    const trueQr=settings.trueMoneyQr||'assets/novel/qr-truemoney.webp', promptQr=settings.promptPayQr||'assets/novel/qr-promptpay.webp';
-    return '<section class="nr-panel"><p>'+esc(note)+'</p><div class="nr-qr"><div class="nr-qr-card"><b>TrueMoney Wallet</b>'+(safeImage(trueQr)?'<img src="'+safeImage(trueQr)+'" alt="QR Code TrueMoney">':'<div class="nr-qr-placeholder">ยังไม่มี QR Code TrueMoney</div>')+'</div><div class="nr-qr-card"><b>พร้อมเพย์ (PromptPay)</b>'+(safeImage(promptQr)?'<img src="'+safeImage(promptQr)+'" alt="QR Code PromptPay">':'<div class="nr-qr-placeholder">ยังไม่มี QR Code PromptPay</div>')+'</div></div><div class="nr-alert" style="margin-top:14px">กรุณาตรวจสอบชื่อผู้รับและจำนวนเงินก่อนยืนยันการโอน การแจ้งรายการในเว็บไซต์ยังไม่ถือว่าเป็นการยืนยันยอดรับบริจาค</div><div class="nr-row" style="margin-top:16px"><button class="nr-btn" id="nr-donation-open">แจ้งการโอนเงินบริจาค</button></div><div id="nr-donation-form"></div></section>';
+    const note=settings.donationPurpose||'เงินสนับสนุนทุกบาทจะเข้าสู่กองทุนชมรมสรรพวาทิต เพื่อใช้เป็นทุนในการสร้างสรรค์ผลงาน จัดหาอุปกรณ์และวัสดุ รวมถึงสนับสนุนกิจกรรมของชมรม';
+    const levels=[[20,'ส่งกำลังใจ'],[50,'ร่วมเติมทุน'],[100,'ช่วยสร้างผลงาน'],[200,'สนับสนุนอุปกรณ์'],[500,'ผู้สนับสนุนพิเศษ']];
+    return '<section class="nr-support-card"><div class="nr-kicker">SUPPORT SAPPHAWATHIT</div><h2>ช่วยให้เรื่องเล่าของพวกเราไปต่อ</h2><p>'+esc(note)+'</p><div class="nr-support-levels">'+levels.map(([amount,label])=>'<button type="button" class="nr-support-level" data-open-donation data-amount="'+amount+'"><b>฿'+amount+'</b><span>'+label+'</span></button>').join('')+'</div><div class="nr-row"><button class="nr-btn gold" id="nr-donation-open" type="button">ร่วมสนับสนุนกองทุนชมรม</button><span class="nr-small">อ่านฟรีทุกตอน · สนับสนุนตามกำลัง</span></div><div class="nr-support-transparency">เงินที่ได้รับจะนำเข้ากองทุนชมรมและตรวจสอบก่อนบันทึกบัญชีทุกครั้ง</div><div id="nr-donation-form"></div></section>';
   }
   async function renderFeatured(){
     const host=document.getElementById('nr-featured-cards');if(!host)return;
@@ -182,73 +182,122 @@
     }
     return '<section class="nr-series-nav nr-series-ongoing"><div class="nr-kicker">TO BE CONTINUED</div><h2>โปรดติดตามตอนต่อไป</h2><p>'+(episode.seriesId?'ตอนต่อไปของเรื่อง '+seriesTitle+' กำลังอยู่ระหว่างการจัดทำ':'ขอบคุณที่อ่านตอนนี้ โปรดติดตามการอัปเดตจากห้องอ่านนิยายภาพสรรพวาทิต')+'</p></section>';
   }
-  function copyrightWatermarkHTML(episode){
-    const label='© SAPPHAWATHIT · '+(episode.seriesTitle||'OFFICIAL READER')+' · EP.'+(episode.number||'—')+' · NO REPOST';
-    return '<div class="nr-protection-watermark" aria-hidden="true">'+Array.from({length:12},()=>'<span>'+esc(label)+'</span>').join('')+'</div>';
+  function readerToolbarHTML(episode,hasMusic,hasCommunity){
+    const count=Object.keys(episode.comments||{}).length;
+    return '<div class="nr-reader-toolbar"><a class="nr-reader-back" href="#library" aria-label="กลับคลังนิยายภาพ">← <span>คลังเรื่อง</span></a><div class="nr-reader-title"><span>EP.'+esc(episode.number||'—')+'</span><b>'+esc(episode.seriesTitle||episode.title||'ห้องอ่านนิยายภาพ')+'</b></div><div class="nr-reader-actions">'+(hasMusic?'<button type="button" class="nr-tool-btn" id="nr-open-music" aria-label="เพลงประกอบ">♫ <span>เพลง</span></button>':'')+(hasCommunity?'<button type="button" class="nr-tool-btn" id="nr-open-comments" aria-label="ความคิดเห็น">☰ <span>คุยกัน</span>'+(count?'<i>'+count+'</i>':'')+'</button>':'')+'<button type="button" class="nr-tool-btn nr-tool-donate" id="nr-open-donation">♡ <span>สนับสนุน</span></button><button type="button" class="nr-tool-btn" id="nr-reader-fullscreen" aria-label="เต็มจอ">⛶ <span>เต็มจอ</span></button></div></div>';
   }
-  function installReaderProtection(){
-    document.addEventListener('contextmenu',event=>{if(event.target&&event.target.closest&&event.target.closest('.nr-pages'))event.preventDefault();},true);
-    document.addEventListener('dragstart',event=>{if(event.target&&event.target.closest&&event.target.closest('.nr-pages'))event.preventDefault();},true);
-    document.addEventListener('selectstart',event=>{if(event.target&&event.target.closest&&event.target.closest('.nr-pages'))event.preventDefault();},true);
-    document.addEventListener('keydown',event=>{
-      if(!document.body.classList.contains('nr-protected-reading'))return;
-      const key=String(event.key||'').toLowerCase(),modifier=event.ctrlKey||event.metaKey;
-      if((modifier&&(['s','p'].includes(key)||(event.shiftKey&&key==='s')))||event.key==='PrintScreen'){
-        event.preventDefault();event.stopPropagation();
-      }
-    },true);
+  function donationTeaserHTML(){
+    const levels=[[20,'ส่งกำลังใจ'],[50,'ร่วมเติมทุน'],[100,'ช่วยสร้างผลงาน']];
+    return '<section class="nr-donation-teaser"><div class="nr-kicker">KEEP THE STORIES ALIVE</div><h2>เรื่องราวนี้เกิดขึ้นได้ เพราะมีคนช่วยกันสนับสนุน</h2><p>ทุกการสนับสนุนจะเข้าสู่กองทุนชมรม เพื่อเป็นทุนสร้างผลงานและทำกิจกรรมของพวกเรา · ไม่บริจาคก็อ่านได้ฟรีเสมอ</p><div class="nr-teaser-levels">'+levels.map(([amount,label])=>'<button type="button" data-open-donation data-amount="'+amount+'"><b>฿'+amount+'</b><span>'+label+'</span></button>').join('')+'</div><button type="button" class="nr-btn gold" data-open-donation>สนับสนุนผลงานของชมรม</button></section>';
+  }
+  function readerMusicSheetHTML(episode){
+    const youtubeId=/^[A-Za-z0-9_-]{11}$/.test(String(episode.youtubeVideoId||''))?episode.youtubeVideoId:'';
+    if(!youtubeId)return '';
+    const src='https://www.youtube-nocookie.com/embed/'+youtubeId+'?playsinline=1&rel=0&controls=1&enablejsapi=1&origin='+encodeURIComponent(location.origin)+'&autoplay=0';
+    return '<section class="nr-reader-sheet" id="nr-music-sheet" hidden><button class="nr-sheet-backdrop" type="button" data-close-sheet aria-label="ปิดแผงเพลง"></button><div class="nr-sheet-panel"><div class="nr-sheet-head"><div><div class="nr-kicker">SOUNDTRACK</div><h3>เพลงประกอบตอนนี้</h3><p>'+esc(episode.title)+'</p></div><button type="button" class="nr-sheet-close" data-close-sheet aria-label="ปิด">×</button></div><div class="nr-video"><iframe id="nr-youtube-player" data-src="'+esc(src)+'" title="เพลงประกอบ '+esc(episode.title)+'" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div><p class="nr-small">แตะปุ่มเล่นในเครื่องเล่นเพื่อฟังเพลง เสียงจะไม่เริ่มเองระหว่างอ่าน</p><a class="nr-small" href="https://www.youtube.com/watch?v='+youtubeId+'" target="_blank" rel="noopener noreferrer">เปิดเพลงนี้บน YouTube</a></div></section>';
+  }
+  function readerCommentsSheetHTML(episode){
+    const e=episode,counts={};
+    Object.values(e.reactions||{}).forEach(x=>{if(x&&x.emoji)counts[x.emoji]=(counts[x.emoji]||0)+1;});
+    const my=visitor&&e.reactions[visitor]?e.reactions[visitor].emoji:'',emoji=['😍','💜','👏','😂','🥹'];
+    const reactions=settings.reactionsEnabled===false?'':'<section class="nr-panel"><h3>ตอนนี้ทำให้คุณรู้สึกอย่างไร?</h3>'+(visitor?'<div class="nr-reacts">'+emoji.map(x=>'<button class="nr-react" data-emoji="'+x+'" aria-pressed="'+(my===x)+'" title="แสดงความรู้สึก '+x+'">'+x+' <small>'+((counts[x]||0)||'')+'</small></button>').join('')+'</div>':'<p class="nr-muted">ระบบแสดงความรู้สึกยังไม่พร้อม</p>')+'</section>';
+    const comments=settings.commentsEnabled===false?'':'<section class="nr-panel"><h3>ความคิดเห็นของผู้อ่าน</h3><p class="nr-muted">ความคิดเห็นจะแสดงหลังผู้ดูแลตรวจสอบแล้ว</p>'+(visitor?'<form id="nr-comment-form"><div class="nr-field"><label for="nr-comment-name">ชื่อที่แสดง (ไม่บังคับ)</label><input id="nr-comment-name" maxlength="40" placeholder="ไม่ระบุชื่อก็ได้"></div><div class="nr-field"><label for="nr-comment-text">เขียนความคิดเห็น</label><textarea id="nr-comment-text" maxlength="500" required placeholder="แบ่งปันความรู้สึกหลังอ่านเรื่องนี้"></textarea></div><button class="nr-btn" type="submit">ส่งความคิดเห็น</button><p class="nr-form-feedback" id="nr-comment-feedback" aria-live="polite"></p></form>':'<p class="nr-muted">ระบบความคิดเห็นยังไม่พร้อม</p>')+'<div id="nr-comments">'+Object.values(e.comments||{}).sort((a,b)=>(b.at||0)-(a.at||0)).map(c=>'<div class="nr-comment"><b>'+esc(c.name||'ผู้สนับสนุน')+'</b><div>'+esc(c.text||'')+'</div><div class="nr-small">'+fmt(c.at)+'</div></div>').join('')+'</div></section>';
+    return '<section class="nr-reader-sheet" id="nr-comments-sheet" hidden><button class="nr-sheet-backdrop" type="button" data-close-sheet aria-label="ปิดความคิดเห็น"></button><div class="nr-sheet-panel nr-community-panel"><div class="nr-sheet-head"><div><div class="nr-kicker">COMMUNITY</div><h3>ความรู้สึกและความคิดเห็น</h3></div><button type="button" class="nr-sheet-close" data-close-sheet aria-label="ปิด">×</button></div>'+reactions+comments+'</div></section>';
+  }
+  function openReaderSheet(id){
+    const sheet=document.getElementById(id);if(!sheet)return;
+    sheet.hidden=false;document.body.classList.add('nr-sheet-open');
+    if(id==='nr-music-sheet'){
+      const frame=sheet.querySelector('#nr-youtube-player');
+      if(frame&&!frame.getAttribute('src'))frame.setAttribute('src',frame.dataset.src||'');
+    }
+  }
+  function closeReaderSheet(sheet){
+    if(!sheet)return;sheet.hidden=true;
+    if(!document.querySelector('.nr-reader-sheet:not([hidden]),.nr-donation-overlay'))document.body.classList.remove('nr-sheet-open');
+  }
+  function syncFullscreenButton(){
+    const button=document.getElementById('nr-reader-fullscreen');if(!button)return;
+    const active=!!document.fullscreenElement||document.body.classList.contains('nr-reader-fullscreen');
+    button.innerHTML=active?'⛶ <span>ย่อหน้าจอ</span>':'⛶ <span>เต็มจอ</span>';
+    button.setAttribute('aria-pressed',String(active));
+  }
+  async function toggleReaderFullscreen(){
+    const shell=document.querySelector('.nr-shell');
+    if(document.fullscreenElement){
+      try{await document.exitFullscreen();}catch(error){}
+      document.body.classList.remove('nr-reader-fullscreen');syncFullscreenButton();return;
+    }
+    if(shell&&typeof shell.requestFullscreen==='function'){
+      try{await shell.requestFullscreen({navigationUI:'hide'});document.body.classList.add('nr-reader-fullscreen');syncFullscreenButton();return;}catch(error){}
+    }
+    document.body.classList.toggle('nr-reader-fullscreen');syncFullscreenButton();
   }
   function renderEpisode(){
-    document.body.classList.add('nr-protected-reading');
-    const e=current, pageHTML=(e.pages||[]).map((src,i)=>'<img class="nr-page" loading="'+(i<2?'eager':'lazy')+'" src="'+safeImage(src)+'" alt="'+esc(e.title)+' หน้า '+(i+1)+'">').join('');
-    const counts={};Object.values(e.reactions||{}).forEach(x=>{if(x&&x.emoji)counts[x.emoji]=(counts[x.emoji]||0)+1;});
-    const my=visitor&&e.reactions[visitor]?e.reactions[visitor].emoji:'', emoji=['😍','💜','👏','😂','🥹'];
-    const youtubeId=/^[A-Za-z0-9_-]{11}$/.test(String(e.youtubeVideoId||''))?e.youtubeVideoId:'';
-    const autoplay=e.youtubeAutoplay!==false;
-    const ytParams='playsinline=1&rel=0&controls=1&enablejsapi=1&origin='+encodeURIComponent(location.origin)+'&autoplay='+(autoplay?'1':'0')+'&mute='+(autoplay?'1':'0');
-    const music=youtubeId?'<section class="nr-panel nr-music"><div class="nr-kicker">SOUNDTRACK</div><h3>เพลงประกอบตอนนี้</h3><div class="nr-video"><iframe id="nr-youtube-player" src="https://www.youtube-nocookie.com/embed/'+youtubeId+'?'+ytParams+'" title="เพลงประกอบ '+esc(e.title)+'" loading="eager" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div><div class="nr-music-actions"><button type="button" class="nr-btn gold" id="nr-music-enable">'+(autoplay?'เปิดเสียง / เล่นเพลง':'เล่นเพลงประกอบ')+'</button><button type="button" class="nr-btn ghost" id="nr-music-pause">หยุดเพลง</button></div><p class="nr-small" id="nr-music-status">'+(autoplay?'ระบบกำลังพยายามเริ่มเพลงอัตโนมัติแบบปิดเสียง หากต้องการฟังเสียงให้แตะ “เปิดเสียง / เล่นเพลง”':'แตะ “เล่นเพลงประกอบ” เพื่อเริ่มฟังเพลง')+'</p><a class="nr-small" href="https://www.youtube.com/watch?v='+youtubeId+'" target="_blank" rel="noopener noreferrer">เปิดเพลงนี้บน YouTube</a></section>':'';
-    const reaction=settings.reactionsEnabled===false?'':'<section class="nr-panel"><h3>ตอนนี้ทำให้คุณรู้สึกอย่างไร?</h3>'+(visitor?'<div class="nr-reacts">'+emoji.map(x=>'<button class="nr-react" data-emoji="'+x+'" aria-pressed="'+(my===x)+'" title="แสดงความรู้สึก '+x+'">'+x+' <small>'+((counts[x]||0)||'')+'</small></button>').join('')+'</div>':'<p class="nr-muted">ระบบแสดงความรู้สึกยังไม่พร้อม กรุณาลองใหม่ภายหลัง</p>')+'</section>';
-    const comments=settings.commentsEnabled===false?'':'<section class="nr-panel"><h3>ความคิดเห็นของผู้อ่าน</h3><p class="nr-muted">ความคิดเห็นจะแสดงหลังผู้ดูแลตรวจสอบแล้ว</p>'+(visitor?'<form id="nr-comment-form"><div class="nr-field"><label for="nr-comment-name">ชื่อที่แสดง (ไม่บังคับ)</label><input id="nr-comment-name" maxlength="40" placeholder="ไม่ระบุชื่อก็ได้"></div><div class="nr-field"><label for="nr-comment-text">เขียนความคิดเห็น</label><textarea id="nr-comment-text" maxlength="500" required placeholder="แบ่งปันความรู้สึกหลังอ่านเรื่องนี้"></textarea></div><button class="nr-btn" type="submit">ส่งความคิดเห็น</button></form>':'<p class="nr-muted">ระบบความคิดเห็นยังไม่พร้อม กรุณาลองใหม่ภายหลัง</p>')+'<div id="nr-comments">'+Object.values(e.comments||{}).sort((a,b)=>(b.at||0)-(a.at||0)).map(c=>'<div class="nr-comment"><b>'+esc(c.name||'ผู้สนับสนุน')+'</b><div>'+esc(c.text||'')+'</div><div class="nr-small">'+fmt(c.at)+'</div></div>').join('')+'</div></section>';
+    document.body.classList.add('nr-reading-mode');
+    const e=current,pageHTML=(e.pages||[]).map((src,i)=>'<img class="nr-page" loading="'+(i<2?'eager':'lazy')+'" src="'+safeImage(src)+'" alt="'+esc(e.title)+' หน้า '+(i+1)+'">').join('');
+    const hasMusic=/^[A-Za-z0-9_-]{11}$/.test(String(e.youtubeVideoId||'')),hasCommunity=settings.commentsEnabled!==false||settings.reactionsEnabled!==false;
     const category=categoryForEpisode(e),episodeTags=tagsForEpisode(e);
     const taxonomy='<div class="nr-taxonomy"><a class="nr-chip" href="#category='+encodeURIComponent(category)+'">'+esc(category)+'</a>'+episodeTags.map(tagMarkup).join('')+'</div>';
-    root.innerHTML='<a class="nr-back" href="#library">← กลับคลังนิยายภาพ</a><header class="nr-episode-head"><div class="nr-kicker">SAPPHAWATHIT · EPISODE '+esc(e.number||'')+'</div><h1>'+esc(e.title)+'</h1><p class="nr-muted">'+esc(e.synopsis||'')+'</p>'+taxonomy+'<div class="nr-row nr-episode-actions"><button class="nr-btn ghost" type="button" id="nr-share-episode">↗ แชร์ลิงก์ตอนนี้</button></div></header>'+music+'<div class="nr-pages">'+pageHTML+'</div>'+copyrightWatermarkHTML(e)+'<div class="nr-copyright-note">© สงวนลิขสิทธิ์โดยชมรมสรรพวาทิต · ห้ามคัดลอก ดัดแปลง หรือเผยแพร่ต่อโดยไม่ได้รับอนุญาต</div><div class="nr-row" style="justify-content:space-between;margin:14px 0"><span class="nr-small">จำนวน '+e.pages.length+' หน้า · อ่านจากบนลงล่าง</span><a class="nr-btn ghost" href="#support">สนับสนุนผู้สร้าง</a></div>'+seriesNavigationHTML(e)+reaction+comments;
+    root.innerHTML=readerToolbarHTML(e,hasMusic,hasCommunity)+'<div class="nr-reader-content"><header class="nr-episode-head"><div class="nr-kicker">SAPPHAWATHIT · EPISODE '+esc(e.number||'')+'</div><h1>'+esc(e.title)+'</h1><p class="nr-muted">'+esc(e.synopsis||'')+'</p>'+taxonomy+'<button class="nr-share-episode" type="button" id="nr-share-episode">↗ แชร์ลิงก์ตอนนี้</button></header><div class="nr-pages">'+pageHTML+'</div><div class="nr-copyright-note">© สงวนลิขสิทธิ์ · ชมรมดนตรีไทยสรรพวาทิต โรงเรียนสรรพวิทยาคม</div>'+seriesNavigationHTML(e)+donationTeaserHTML()+'</div>'+readerMusicSheetHTML(e)+readerCommentsSheetHTML(e)+'<div id="nr-donation-form"></div>';
     root.querySelectorAll('[data-emoji]').forEach(btn=>btn.addEventListener('click',()=>sendReaction(btn.dataset.emoji)));
-    const shareButton=document.getElementById('nr-share-episode');
-    if(shareButton)shareButton.addEventListener('click',()=>shareLink(episodeShareUrl(e.id),'EP.'+(e.number||'')+' · '+e.title));
-    const musicButton=document.getElementById('nr-music-enable');
-    if(musicButton)musicButton.addEventListener('click',()=>{
-      const frame=document.getElementById('nr-youtube-player');
-      if(frame&&frame.contentWindow){
-        frame.contentWindow.postMessage(JSON.stringify({event:'command',func:'unMute',args:[]}), 'https://www.youtube-nocookie.com');
-        frame.contentWindow.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}), 'https://www.youtube-nocookie.com');
-        const status=document.getElementById('nr-music-status');if(status)status.textContent='ส่งคำสั่งเปิดเสียงและเล่นเพลงแล้ว หากยังไม่ดังให้แตะปุ่มเล่นบนกรอบ YouTube อีกครั้ง';
-      }
-    });
-    const pauseButton=document.getElementById('nr-music-pause');
-    if(pauseButton)pauseButton.addEventListener('click',()=>{
-      const frame=document.getElementById('nr-youtube-player');
-      if(frame&&frame.contentWindow)frame.contentWindow.postMessage(JSON.stringify({event:'command',func:'pauseVideo',args:[]}), 'https://www.youtube-nocookie.com');
-    });
+    root.querySelectorAll('[data-close-sheet]').forEach(btn=>btn.addEventListener('click',()=>closeReaderSheet(btn.closest('.nr-reader-sheet'))));
+    const musicButton=document.getElementById('nr-open-music');if(musicButton)musicButton.addEventListener('click',()=>openReaderSheet('nr-music-sheet'));
+    const commentsButton=document.getElementById('nr-open-comments');if(commentsButton)commentsButton.addEventListener('click',()=>openReaderSheet('nr-comments-sheet'));
+    const donateButton=document.getElementById('nr-open-donation');if(donateButton)donateButton.addEventListener('click',()=>donationForm());
+    root.querySelectorAll('[data-open-donation]').forEach(btn=>btn.addEventListener('click',()=>donationForm(Number(btn.dataset.amount)||null)));
+    const fullscreenButton=document.getElementById('nr-reader-fullscreen');if(fullscreenButton)fullscreenButton.addEventListener('click',toggleReaderFullscreen);
+    const shareButton=document.getElementById('nr-share-episode');if(shareButton)shareButton.addEventListener('click',()=>shareLink(episodeShareUrl(e.id),'EP.'+(e.number||'')+' · '+e.title));
     const form=document.getElementById('nr-comment-form');if(form)form.addEventListener('submit',sendComment);
+    syncFullscreenButton();
   }
   async function sendReaction(emoji){
     if(!visitor||!current||settings.reactionsEnabled===false)return;
     const p=path('reactions',current.id,visitor);
-    try{await throttle('reaction',2000);const old=await val(p);if(old&&old.emoji===emoji)await ref(p).remove();else await ref(p).set({emoji,at:firebase.database.ServerValue.TIMESTAMP});current.reactions=await val(path('reactions',current.id))||{};renderEpisode();}
+    try{
+      await throttle('reaction',2000);const old=await val(p);
+      if(old&&old.emoji===emoji)await ref(p).remove();else await ref(p).set({emoji,at:firebase.database.ServerValue.TIMESTAMP});
+      current.reactions=await val(path('reactions',current.id))||{};
+      const counts={};Object.values(current.reactions).forEach(item=>{if(item&&item.emoji)counts[item.emoji]=(counts[item.emoji]||0)+1;});
+      document.querySelectorAll('[data-emoji]').forEach(button=>{const value=button.dataset.emoji;button.setAttribute('aria-pressed',String(!!visitor&&current.reactions[visitor]&&current.reactions[visitor].emoji===value));const small=button.querySelector('small');if(small)small.textContent=counts[value]||'';});
+    }
     catch(e){alert('ส่งปฏิกิริยาไม่สำเร็จ: '+(e.message||e));}
   }
   async function sendComment(ev){
     ev.preventDefault();if(!visitor||!current||settings.commentsEnabled===false)return;
     const name=clean(document.getElementById('nr-comment-name').value).slice(0,40)||'ผู้สนับสนุน',text=clean(document.getElementById('nr-comment-text').value).slice(0,500);
     if(!text)return;
-    try{await throttle('comment',30000);const key=ref(INBOX+'/comments/'+current.id).push().key;await ref(INBOX+'/comments/'+current.id+'/'+key).set({episodeId:current.id,name,text,at:firebase.database.ServerValue.TIMESTAMP,status:'pending'});alert('ส่งความคิดเห็นแล้ว ขอบคุณที่ร่วมแบ่งปันความรู้สึก ความคิดเห็นจะแสดงหลังผู้ดูแลตรวจสอบ');document.getElementById('nr-comment-text').value='';}
-    catch(e){alert('ส่งความคิดเห็นไม่สำเร็จ: '+(e.message||e));}
+    const feedback=document.getElementById('nr-comment-feedback');
+    try{await throttle('comment',30000);const key=ref(INBOX+'/comments/'+current.id).push().key;await ref(INBOX+'/comments/'+current.id+'/'+key).set({episodeId:current.id,name,text,at:firebase.database.ServerValue.TIMESTAMP,status:'pending'});if(feedback)feedback.textContent='ส่งความคิดเห็นแล้ว ขอบคุณที่ร่วมแบ่งปันความรู้สึก ความคิดเห็นจะแสดงหลังผู้ดูแลตรวจสอบ';document.getElementById('nr-comment-form').reset();}
+    catch(e){if(feedback)feedback.textContent='ส่งความคิดเห็นไม่สำเร็จ: '+(e.message||e);}
   }
-  function donationForm(){
+  function donationForm(initialAmount){
     const host=document.getElementById('nr-donation-form');if(!host)return;
-    if(!visitor){host.innerHTML='<div class="nr-alert">ระบบแจ้งบริจาคยังไม่พร้อม กรุณาลองใหม่ภายหลัง</div>';return;}
-    host.innerHTML='<form class="nr-panel" id="nr-donation-submit"><h3>แจ้งรายการบริจาค</h3><div class="nr-field"><label for="nr-amount">จำนวนเงิน (บาท)</label><input id="nr-amount" type="number" min="1" max="100000" step="0.01" value="'+selectedAmount+'" required></div><div class="nr-amounts">'+[20,50,100,200,500].map(n=>'<button type="button" class="nr-amount" data-amount="'+n+'" aria-pressed="'+(n===selectedAmount)+'">'+n+' บาท</button>').join('')+'</div><div class="nr-field"><label for="nr-method">ช่องทางที่โอน</label><select id="nr-method"><option value="promptpay">พร้อมเพย์</option><option value="truemoney">TrueMoney Wallet</option></select></div><div class="nr-field"><label for="nr-transfer-at">วันและเวลาโอน</label><input id="nr-transfer-at" type="datetime-local" required></div><div class="nr-field"><label for="nr-name">ชื่อผู้บริจาค (ไม่บังคับ)</label><input id="nr-name" maxlength="60" placeholder="ไม่ประสงค์ออกนาม"></div><div class="nr-field"><label for="nr-ref">รหัสอ้างอิงรายการ (ถ้ามี)</label><input id="nr-ref" maxlength="80" placeholder="ไม่ต้องกรอกเลขบัญชีหรือข้อมูลลับ"></div><div class="nr-alert">กรุณาอย่ากรอกเลขบัตรประชาชน เลขบัญชี รหัสผ่าน หรือข้อมูลลับอื่น ๆ รายการจะรอผู้ดูแลตรวจสอบกับบัญชีรับเงินจริง</div><button class="nr-btn gold" style="margin-top:14px" type="submit">ส่งแจ้งรายการ</button></form>';
-    host.querySelectorAll('[data-amount]').forEach(b=>b.onclick=()=>{selectedAmount=+b.dataset.amount;document.getElementById('nr-amount').value=selectedAmount;host.querySelectorAll('[data-amount]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));});
+    if(Number(initialAmount)>0)selectedAmount=Number(initialAmount);
+    const purpose=settings.donationPurpose||'เงินสนับสนุนทุกบาทจะเข้าสู่กองทุนชมรมสรรพวาทิต เพื่อใช้เป็นทุนในการสร้างสรรค์ผลงาน จัดหาอุปกรณ์และวัสดุ รวมถึงสนับสนุนกิจกรรมของชมรม';
+    const trueQr=settings.trueMoneyQr||'assets/novel/qr-truemoney.webp',promptQr=settings.promptPayQr||'assets/novel/qr-promptpay.webp';
+    const levels=[[20,'ส่งกำลังใจ'],[50,'ร่วมเติมทุน'],[100,'ช่วยสร้างผลงาน'],[200,'สนับสนุนอุปกรณ์'],[500,'ผู้สนับสนุนพิเศษ']];
+    const localNow=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+    host.innerHTML='<div class="nr-donation-overlay"><button type="button" class="nr-sheet-backdrop" data-close-donation aria-label="ปิดหน้าสนับสนุน"></button><section class="nr-donation-sheet"><div class="nr-sheet-head"><div><div class="nr-kicker">SUPPORT THE CLUB</div><h3>ร่วมเป็นกำลังใจให้สรรพวาทิต</h3><p>ทุกจำนวนมีความหมาย และเลือกสนับสนุนตามกำลังของคุณได้</p></div><button type="button" class="nr-sheet-close" data-close-donation aria-label="ปิด">×</button></div><p class="nr-donation-purpose">'+esc(purpose)+'</p><div class="nr-giving-levels">'+levels.map(([amount,label])=>'<button type="button" class="nr-giving-level" data-amount="'+amount+'" aria-pressed="'+(selectedAmount===amount)+'"><b>฿'+amount+'</b><span>'+label+'</span></button>').join('')+'</div><form class="nr-donation-form" id="nr-donation-submit"><div class="nr-field"><label for="nr-amount">จำนวนเงินที่ต้องการสนับสนุน (บาท)</label><input id="nr-amount" type="number" min="1" max="100000" step="0.01" value="'+selectedAmount+'" required></div><div class="nr-field"><label for="nr-method">เลือกช่องทางสนับสนุน</label><select id="nr-method"><option value="promptpay">พร้อมเพย์ (PromptPay)</option><option value="truemoney">TrueMoney Wallet</option></select></div><div id="nr-donation-qr" class="nr-donation-qr"></div><div class="nr-field"><label for="nr-transfer-at">วันและเวลาโอน</label><input id="nr-transfer-at" type="datetime-local" value="'+localNow+'" required></div><div class="nr-field"><label for="nr-name">ชื่อผู้สนับสนุน (ไม่บังคับ)</label><input id="nr-name" maxlength="60" placeholder="ไม่ประสงค์ออกนาม"></div><div class="nr-field"><label for="nr-ref">เลขอ้างอิงรายการ (ถ้ามี)</label><input id="nr-ref" maxlength="80" placeholder="ไม่ต้องกรอกเลขบัญชีหรือข้อมูลลับ"></div><div class="nr-alert">หลังโอนแล้วกดแจ้งรายการ เพื่อให้ครูตรวจสอบยอดเงินจริงก่อนบันทึกเข้าบัญชีกองทุน · อ่านนิยายภาพได้ฟรีทุกตอน ไม่จำเป็นต้องบริจาค</div><button class="nr-btn gold nr-donation-submit" type="submit">แจ้งการสนับสนุน</button></form></section></div>';
+    document.body.classList.add('nr-sheet-open');
+    function updateQr(){
+      const method=document.getElementById('nr-method').value,qr=method==='promptpay'?promptQr:trueQr,label=method==='promptpay'?'พร้อมเพย์ (PromptPay)':'TrueMoney Wallet',qrHost=document.getElementById('nr-donation-qr'),image=safeImage(qr);
+      qrHost.innerHTML='<div class="nr-qr-card"><b>'+label+'</b>'+(image?'<img src="'+image+'" alt="QR Code '+label+'">':'<div class="nr-qr-placeholder">ยังไม่มี QR Code สำหรับช่องทางนี้</div>')+'<span class="nr-small">ตรวจสอบชื่อผู้รับก่อนยืนยันการโอน</span></div>';
+    }
+    updateQr();
+    host.querySelectorAll('[data-amount]').forEach(button=>button.addEventListener('click',()=>{
+      selectedAmount=Number(button.dataset.amount)||50;
+      document.getElementById('nr-amount').value=selectedAmount;
+      host.querySelectorAll('[data-amount]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+    }));
+    document.getElementById('nr-amount').addEventListener('input',event=>{
+      selectedAmount=Number(event.target.value)||0;
+      host.querySelectorAll('[data-amount]').forEach(item=>item.setAttribute('aria-pressed',String(Number(item.dataset.amount)===selectedAmount)));
+    });
+    document.getElementById('nr-method').addEventListener('change',updateQr);
+    host.querySelectorAll('[data-close-donation]').forEach(button=>button.addEventListener('click',()=>{
+      host.innerHTML='';document.body.classList.remove('nr-sheet-open');
+    }));
     document.getElementById('nr-donation-submit').addEventListener('submit',submitDonation);
   }
   async function submitDonation(ev){
@@ -259,18 +308,20 @@
       if(!(amount>0&&amount<=100000&&Number.isFinite(transferAt)))throw new Error('ตรวจสอบจำนวนเงินและวันเวลาอีกครั้ง');
       await throttle('donation',60000);const key=ref(INBOX+'/donations').push().key;
       await ref(INBOX+'/donations/'+key).set({amount,method,transferAt,name:name||'ไม่ประสงค์ออกนาม',transactionRef,at:firebase.database.ServerValue.TIMESTAMP,status:'pending'});
-      form.innerHTML='<div class="nr-alert">ส่งแจ้งรายการเรียบร้อยแล้ว ขอบคุณที่สนับสนุนชมรมสรรพวาทิต รายการจะถูกนับเป็นยอดบริจาคเมื่อผู้ดูแลตรวจสอบและยืนยันแล้วเท่านั้น</div>';
+      form.innerHTML='<div class="nr-donation-thanks"><div class="nr-kicker">THANK YOU</div><h3>ขอบคุณที่ช่วยสนับสนุนสรรพวาทิต 💜</h3><p>ส่งแจ้งรายการเรียบร้อยแล้ว รายการจะถูกนับเป็นยอดบริจาคเมื่อครูตรวจสอบและยืนยันยอดเงินจริงเท่านั้น</p></div>';
     }catch(e){alert('ส่งรายการไม่สำเร็จ: '+(e.message||e));btn.disabled=false;}
   }
   function route(){
-    document.body.classList.remove('nr-protected-reading');
+    document.body.classList.remove('nr-reading-mode','nr-reader-fullscreen','nr-sheet-open');
+    if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});
     const hash=location.hash||'';
     if(hash.startsWith('#episode=')){openEpisode(decodeURIComponent(hash.slice(9)));return;}
     activeCategory='';activeTag='';
     if(hash.startsWith('#category='))activeCategory=decodeURIComponent(hash.slice(10));
     if(hash.startsWith('#tag='))activeTag=decodeURIComponent(hash.slice(5)).replace(/^#+/,'');
     root.innerHTML=pageShell();renderList();renderFeatured().catch(e=>console.warn('Featured cards could not be loaded',e));
-    const donate=document.getElementById('nr-donation-open');if(donate)donate.onclick=donationForm;
+    const donate=document.getElementById('nr-donation-open');if(donate)donate.onclick=()=>donationForm();
+    root.querySelectorAll('[data-open-donation]').forEach(button=>button.addEventListener('click',()=>donationForm(Number(button.dataset.amount)||null)));
     const share=document.getElementById('nr-share-site');if(share)share.onclick=()=>shareLink(systemShareUrl(),'ห้องอ่านนิยายภาพสรรพวาทิต');
   }
   async function boot(){
@@ -285,5 +336,5 @@
       window.addEventListener('hashchange',route);
     }catch(e){showError('เปิดห้องอ่านไม่สำเร็จ: '+(e.message||e));}
   }
-  document.addEventListener('DOMContentLoaded',()=>{installReaderProtection();boot();});
+  document.addEventListener('DOMContentLoaded',()=>{document.addEventListener('fullscreenchange',syncFullscreenButton);boot();});
 })();
