@@ -158,3 +158,32 @@ body.nr-sheet-open{overflow:hidden}
 .nr-music-status{margin:10px 0;padding:10px 12px;border-radius:10px;background:#f5edf5;color:#67546a;font-size:12px;line-height:1.6}
 .nr-music-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .nr-music-actions .nr-btn{min-height:42px}
+
+/* Comic artwork: deter long-press save/context menus without blocking vertical scrolling. */
+.nr-page{
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-user-drag:none;
+  user-drag:none;
+  touch-action:pan-y;
+}
+.nr-first-page-wrap{position:relative;display:block;line-height:0;isolation:isolate}
+.nr-first-page-wrap .nr-page{width:100%;height:auto}
+.nr-music-prompt{display:flex;align-items:center;justify-content:center;gap:8px;padding:9px 14px;background:#f8f0d9;color:#523a31;text-align:center;font-size:12px;font-weight:700;line-height:1.5;letter-spacing:.01em}
+.nr-image-music-btn{
+  position:absolute;top:12px;right:12px;z-index:12;
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:40px;padding:9px 15px;border:1px solid rgba(63,34,54,.14);
+  border-radius:999px;background:rgba(255,255,255,.97);color:#3f2236;
+  box-shadow:0 4px 18px rgba(0,0,0,.24);
+  font:700 12px/1.2 system-ui,"Noto Sans Thai",sans-serif;
+  cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  -webkit-tap-highlight-color:transparent;
+}
+.nr-image-music-btn:active{transform:scale(.97)}
+.nr-image-music-btn[aria-pressed="true"]{background:#fff;color:#60405b;border-color:#d6bf79}
+@media(max-width:680px){
+  .nr-music-prompt{font-size:11px;padding:8px 10px}
+  .nr-image-music-btn{top:9px;right:9px;min-height:38px;padding:8px 12px;font-size:11px}
+}
