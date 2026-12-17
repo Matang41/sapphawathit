@@ -190,11 +190,38 @@
     const levels=[[20,'ส่งกำลังใจ'],[50,'ร่วมเติมทุน'],[100,'ช่วยสร้างผลงาน']];
     return '<section class="nr-donation-teaser"><div class="nr-kicker">KEEP THE STORIES ALIVE</div><h2>เรื่องราวนี้เกิดขึ้นได้ เพราะมีคนช่วยกันสนับสนุน</h2><p>ทุกการสนับสนุนจะเข้าสู่กองทุนชมรม เพื่อเป็นทุนสร้างผลงานและทำกิจกรรมของพวกเรา · ไม่บริจาคก็อ่านได้ฟรีเสมอ</p><div class="nr-teaser-levels">'+levels.map(([amount,label])=>'<button type="button" data-open-donation data-amount="'+amount+'"><b>฿'+amount+'</b><span>'+label+'</span></button>').join('')+'</div><button type="button" class="nr-btn gold" data-open-donation>สนับสนุนผลงานของชมรม</button></section>';
   }
+  function readerMusicPlayerHTML(episode){
+    const youtubeId=/^[A-Za-z0-9_-]{11}$/.test(String(episode.youtubeVideoId||''))?episode.youtubeVideoId:'';
+    if(!youtubeId)return '';
+    const src='https://www.youtube-nocookie.com/embed/'+youtubeId+'?playsinline=1&rel=0&controls=0&enablejsapi=1&origin='+encodeURIComponent(location.origin)+'&autoplay=1&mute=1';
+    return '<div class="nr-music-player-host" id="nr-music-player-host" aria-label="เครื่องเล่นเพลงประกอบ"><iframe id="nr-youtube-player" src="'+esc(src)+'" title="เพลงประกอบ '+esc(episode.title)+'" width="200" height="200" loading="eager" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>';
+  }
   function readerMusicSheetHTML(episode){
     const youtubeId=/^[A-Za-z0-9_-]{11}$/.test(String(episode.youtubeVideoId||''))?episode.youtubeVideoId:'';
     if(!youtubeId)return '';
-    const src='https://www.youtube-nocookie.com/embed/'+youtubeId+'?playsinline=1&rel=0&controls=1&enablejsapi=1&origin='+encodeURIComponent(location.origin)+'&autoplay=0';
-    return '<section class="nr-reader-sheet" id="nr-music-sheet" hidden><button class="nr-sheet-backdrop" type="button" data-close-sheet aria-label="ปิดแผงเพลง"></button><div class="nr-sheet-panel"><div class="nr-sheet-head"><div><div class="nr-kicker">SOUNDTRACK</div><h3>เพลงประกอบตอนนี้</h3><p>'+esc(episode.title)+'</p></div><button type="button" class="nr-sheet-close" data-close-sheet aria-label="ปิด">×</button></div><div class="nr-video"><iframe id="nr-youtube-player" data-src="'+esc(src)+'" title="เพลงประกอบ '+esc(episode.title)+'" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div><p class="nr-small">แตะปุ่มเล่นในเครื่องเล่นเพื่อฟังเพลง เสียงจะไม่เริ่มเองระหว่างอ่าน</p><a class="nr-small" href="https://www.youtube.com/watch?v='+youtubeId+'" target="_blank" rel="noopener noreferrer">เปิดเพลงนี้บน YouTube</a></div></section>';
+    return '<section class="nr-reader-sheet" id="nr-music-sheet" hidden><button class="nr-sheet-backdrop" type="button" data-close-sheet aria-label="ปิดแผงเพลง"></button><div class="nr-sheet-panel"><div class="nr-sheet-head"><div><div class="nr-kicker">SOUNDTRACK</div><h3>เพลงประกอบตอนนี้</h3><p>'+esc(episode.title)+'</p></div><button type="button" class="nr-sheet-close" data-close-sheet aria-label="ปิด">×</button></div><p class="nr-music-status" id="nr-music-status">ระบบเริ่มเพลงอัตโนมัติแบบปิดเสียง เพื่อไม่รบกวนผู้อ่าน · แตะปุ่มด้านล่างเพื่อเปิดเสียง</p><div class="nr-music-actions"><button type="button" class="nr-btn gold" id="nr-music-unmute">เปิดเสียงเพลง</button><button type="button" class="nr-btn ghost" id="nr-music-pause">หยุดเพลง</button></div><p class="nr-small">ปิดแผงนี้ได้ เพลงจะเล่นต่อในเบื้องหลังของห้องอ่าน</p><a class="nr-small" href="https://www.youtube.com/watch?v='+youtubeId+'" target="_blank" rel="noopener noreferrer">เปิดเพลงนี้บน YouTube</a></div></section>';
+  }
+  function sendMusicCommand(command){
+    const frame=document.getElementById('nr-youtube-player');
+    if(!frame||!frame.contentWindow)return;
+    const payload=JSON.stringify({event:'command',func:command,args:[]});
+    frame.contentWindow.postMessage(payload,'https://www.youtube-nocookie.com');
+    // The iframe may still be initializing when the reader taps the music control.
+    [180,650,1300].forEach(delay=>window.setTimeout(()=>{
+      const active=document.getElementById('nr-youtube-player');
+      if(active&&active.contentWindow)active.contentWindow.postMessage(payload,'https://www.youtube-nocookie.com');
+    },delay));
+  }
+  function enableMusicSound(){
+    sendMusicCommand('unMute');
+    sendMusicCommand('playVideo');
+    const status=document.getElementById('nr-music-status');
+    if(status)status.textContent='ส่งคำสั่งเปิดเสียงแล้ว หากยังไม่ได้ยิน ให้แตะปุ่มเล่นใน YouTube หรือเปิดเพลงบน YouTube';
+  }
+  function pauseMusic(){
+    sendMusicCommand('pauseVideo');
+    const status=document.getElementById('nr-music-status');
+    if(status)status.textContent='หยุดเพลงแล้ว · กดเปิดเสียงเพลงเพื่อเล่นต่อ';
   }
   function readerCommentsSheetHTML(episode){
     const e=episode,counts={};
@@ -207,17 +234,10 @@
   function openReaderSheet(id){
     const sheet=document.getElementById(id);if(!sheet)return;
     sheet.hidden=false;document.body.classList.add('nr-sheet-open');
-    if(id==='nr-music-sheet'){
-      const frame=sheet.querySelector('#nr-youtube-player');
-      if(frame&&!frame.getAttribute('src'))frame.setAttribute('src',frame.dataset.src||'');
-    }
   }
   function closeReaderSheet(sheet){
     if(!sheet)return;
-    if(sheet.id==='nr-music-sheet'){
-      const frame=sheet.querySelector('#nr-youtube-player');
-      if(frame&&frame.contentWindow)frame.contentWindow.postMessage(JSON.stringify({event:'command',func:'pauseVideo',args:[]}), 'https://www.youtube-nocookie.com');
-    }
+    // Closing the music drawer only hides its controls. The persistent player keeps running.
     sheet.hidden=true;
     if(!document.querySelector('.nr-reader-sheet:not([hidden]),.nr-donation-overlay'))document.body.classList.remove('nr-sheet-open');
   }
@@ -244,10 +264,12 @@
     const hasMusic=/^[A-Za-z0-9_-]{11}$/.test(String(e.youtubeVideoId||'')),hasCommunity=settings.commentsEnabled!==false||settings.reactionsEnabled!==false;
     const category=categoryForEpisode(e),episodeTags=tagsForEpisode(e);
     const taxonomy='<div class="nr-taxonomy"><a class="nr-chip" href="#category='+encodeURIComponent(category)+'">'+esc(category)+'</a>'+episodeTags.map(tagMarkup).join('')+'</div>';
-    root.innerHTML=readerToolbarHTML(e,hasMusic,hasCommunity)+'<div class="nr-reader-content"><header class="nr-episode-head"><div class="nr-kicker">SAPPHAWATHIT · EPISODE '+esc(e.number||'')+'</div><h1>'+esc(e.title)+'</h1><p class="nr-muted">'+esc(e.synopsis||'')+'</p>'+taxonomy+'<button class="nr-share-episode" type="button" id="nr-share-episode">↗ แชร์ลิงก์ตอนนี้</button></header><div class="nr-pages">'+pageHTML+'</div><div class="nr-copyright-note">© สงวนลิขสิทธิ์ · ชมรมดนตรีไทยสรรพวาทิต โรงเรียนสรรพวิทยาคม</div>'+seriesNavigationHTML(e)+donationTeaserHTML()+'</div>'+readerMusicSheetHTML(e)+readerCommentsSheetHTML(e)+'<div id="nr-donation-form"></div>';
+    root.innerHTML=readerToolbarHTML(e,hasMusic,hasCommunity)+'<div class="nr-reader-content"><header class="nr-episode-head"><div class="nr-kicker">SAPPHAWATHIT · EPISODE '+esc(e.number||'')+'</div><h1>'+esc(e.title)+'</h1><p class="nr-muted">'+esc(e.synopsis||'')+'</p>'+taxonomy+'<button class="nr-share-episode" type="button" id="nr-share-episode">↗ แชร์ลิงก์ตอนนี้</button></header><div class="nr-pages">'+pageHTML+'</div><div class="nr-copyright-note">© สงวนลิขสิทธิ์ · ชมรมดนตรีไทยสรรพวาทิต โรงเรียนสรรพวิทยาคม</div>'+seriesNavigationHTML(e)+donationTeaserHTML()+'</div>'+readerMusicSheetHTML(e)+readerCommentsSheetHTML(e)+readerMusicPlayerHTML(e)+'<div id="nr-donation-form"></div>';
     root.querySelectorAll('[data-emoji]').forEach(btn=>btn.addEventListener('click',()=>sendReaction(btn.dataset.emoji)));
     root.querySelectorAll('[data-close-sheet]').forEach(btn=>btn.addEventListener('click',()=>closeReaderSheet(btn.closest('.nr-reader-sheet'))));
-    const musicButton=document.getElementById('nr-open-music');if(musicButton)musicButton.addEventListener('click',()=>openReaderSheet('nr-music-sheet'));
+    const musicButton=document.getElementById('nr-open-music');if(musicButton)musicButton.addEventListener('click',()=>{openReaderSheet('nr-music-sheet');enableMusicSound();});
+    const unmuteButton=document.getElementById('nr-music-unmute');if(unmuteButton)unmuteButton.addEventListener('click',enableMusicSound);
+    const pauseMusicButton=document.getElementById('nr-music-pause');if(pauseMusicButton)pauseMusicButton.addEventListener('click',pauseMusic);
     const commentsButton=document.getElementById('nr-open-comments');if(commentsButton)commentsButton.addEventListener('click',()=>openReaderSheet('nr-comments-sheet'));
     const donateButton=document.getElementById('nr-open-donation');if(donateButton)donateButton.addEventListener('click',()=>donationForm());
     root.querySelectorAll('[data-open-donation]').forEach(btn=>btn.addEventListener('click',()=>donationForm(Number(btn.dataset.amount)||null)));
