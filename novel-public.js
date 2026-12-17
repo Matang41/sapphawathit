@@ -213,7 +213,12 @@
     }
   }
   function closeReaderSheet(sheet){
-    if(!sheet)return;sheet.hidden=true;
+    if(!sheet)return;
+    if(sheet.id==='nr-music-sheet'){
+      const frame=sheet.querySelector('#nr-youtube-player');
+      if(frame&&frame.contentWindow)frame.contentWindow.postMessage(JSON.stringify({event:'command',func:'pauseVideo',args:[]}), 'https://www.youtube-nocookie.com');
+    }
+    sheet.hidden=true;
     if(!document.querySelector('.nr-reader-sheet:not([hidden]),.nr-donation-overlay'))document.body.classList.remove('nr-sheet-open');
   }
   function syncFullscreenButton(){
