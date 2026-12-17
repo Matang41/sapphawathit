@@ -4,7 +4,7 @@
   const A=window.APP,B=window.B,M=window.MC;
   if(!A||!B||!M)return;
   const $=M.$,esc=M.esc,toast=M.toast,modal=M.modal,CLUB='spw';
-  const D={drafts:null,donations:{},comments:{},settings:{},views:{},reactions:{}};
+  const D={drafts:null,donations:{},comments:{},settings:{},views:{},reactions:{},copyrightEvidence:{}};
   const ready=()=>A.teacher()&&M.C._club===CLUB;
   const money=n=>(+n||0).toLocaleString('th-TH',{maximumFractionDigits:2});
   const fid=()=>B.uid().replace(/[^a-z0-9]/gi,'').slice(0,32);
@@ -18,14 +18,14 @@
     D.loadError=null;D.loadWarning=[];
     const results=await Promise.allSettled([
       get('novelDrafts/episodes'),get('novelInbox/donations'),get('novelInbox/comments'),
-      get('public/novelReader/settings'),get('public/novelReader/views'),get('public/novelReader/reactions')
+      get('public/novelReader/settings'),get('public/novelReader/views'),get('public/novelReader/reactions'),get('novelDrafts/copyrightEvidence')
     ]);
     if(results[0].status==='rejected'){
       D.loadError=results[0].reason&&results[0].reason.message||String(results[0].reason||'อ่านข้อมูลตอนไม่สำเร็จ');
       throw new Error(D.loadError);
     }
     D.drafts=results[0].value||{};
-    const keys=['donations','comments','settings','views','reactions'];
+    const keys=['donations','comments','settings','views','reactions','copyrightEvidence'];
     keys.forEach((key,i)=>{
       const r=results[i+1];
       if(r.status==='fulfilled')D[key]=r.value||{};
@@ -58,43 +58,52 @@
     };
   }
   async function publishEpisodeNow(id,episode){
-  async function embedNovelCopyrightWatermark(dataUrl,episode){
-    return new Promise((resolve,reject)=>{
-      const image=new Image();
-      image.onerror=()=>reject(new Error('ไม่สามารถเตรียมภาพสำหรับใส่ลายน้ำลิขสิทธิ์ได้'));
-      image.onload=()=>{
-        try{
-          const width=image.naturalWidth,height=image.naturalHeight;
-          if(!width||!height||width*height>18000000)throw new Error('ขนาดภาพเกินขีดจำกัดสำหรับใส่ลายน้ำ กรุณาปรับขนาดภาพแล้วลองอีกครั้ง');
-          const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
-          const ctx=canvas.getContext('2d');if(!ctx)throw new Error('เบราว์เซอร์ไม่สามารถเตรียมภาพลายน้ำได้');
-          ctx.drawImage(image,0,0,width,height);
-          const episodeLabel='EP.'+(Number(episode.number)||1);
-          const mark='© SAPPHAWATHIT · OFFICIAL READER · '+episodeLabel+' · NO REPOST';
-          const fontSize=Math.max(22,Math.min(54,Math.round(width/40)));
-          const span=Math.ceil(Math.sqrt(width*width+height*height)*1.35);
-          ctx.save();ctx.translate(width/2,height/2);ctx.rotate(-Math.PI/6);
-          ctx.font='700 '+fontSize+'px Arial, sans-serif';ctx.textBaseline='middle';ctx.textAlign='left';
-          ctx.lineWidth=Math.max(2,fontSize*.08);ctx.strokeStyle='rgba(34,17,39,.48)';ctx.fillStyle='rgba(255,255,255,.28)';
-          for(let y=-span;y<=span;y+=fontSize*5){for(let x=-span;x<=span;x+=fontSize*20){ctx.strokeText(mark,x,y);ctx.fillText(mark,x,y);}}
-          ctx.restore();
-          const badge='© SAPPHAWATHIT · '+episodeLabel,pad=Math.max(10,Math.round(width/100)),badgeHeight=Math.max(30,Math.round(width/38));
-          ctx.font='700 '+Math.max(14,Math.round(width/82))+'px Arial, sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';
-          const badgeWidth=ctx.measureText(badge).width+pad*2;ctx.fillStyle='rgba(37,19,41,.62)';ctx.fillRect(width-badgeWidth-pad,height-badgeHeight-pad,badgeWidth,badgeHeight);
-          ctx.fillStyle='rgba(255,255,255,.96)';ctx.fillText(badge,width-pad,height-badgeHeight/2-pad);
-          let output='';
-          for(const quality of [.92,.88,.84,.80,.76]){
-            let candidate=canvas.toDataURL('image/webp',quality);
-            if(!candidate.startsWith('data:image/webp;base64,'))candidate=canvas.toDataURL('image/jpeg',quality);
-            if(candidate.length<=2200000){output=candidate;break;}
-          }
-          if(!output)throw new Error('ภาพหลังใส่ลายน้ำยังมีขนาดใหญ่เกินกำหนด กรุณาลดขนาดภาพต้นฉบับ');
-          resolve(output);
-        }catch(error){reject(error);}
-      };
-      image.src=dataUrl;
-    });
-  }
+    async function sha256DataUrl(dataUrl){
+      if(!window.crypto||!crypto.subtle)throw new Error('อุปกรณ์นี้ไม่รองรับการสร้างหลักฐาน SHA-256 กรุณาเปิดผ่าน HTTPS');
+      const comma=dataUrl.indexOf(',');if(comma<0)throw new Error('ข้อมูลภาพต้นฉบับไม่สมบูรณ์');
+      const binary=atob(dataUrl.slice(comma+1)),bytes=new Uint8Array(binary.length);
+      for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+      const digest=await crypto.subtle.digest('SHA-256',bytes);
+      return Array.from(new Uint8Array(digest)).map(v=>v.toString(16).padStart(2,'0')).join('');
+    }
+    async function loadCopyrightLogo(){
+      return new Promise(resolve=>{
+        const logo=new Image();logo.onload=()=>resolve(logo);logo.onerror=()=>resolve(null);logo.src='icons/logo-mark-512.png';
+      });
+    }
+    const copyrightLogo=await loadCopyrightLogo();
+    async function embedNovelCopyrightWatermark(dataUrl){
+      return new Promise((resolve,reject)=>{
+        const image=new Image();
+        image.onerror=()=>reject(new Error('ไม่สามารถเตรียมภาพสำหรับใส่ตราสรรพวาทิตได้'));
+        image.onload=()=>{
+          try{
+            const width=image.naturalWidth,height=image.naturalHeight;
+            if(!width||!height||width*height>18000000)throw new Error('ขนาดภาพเกินขีดจำกัดสำหรับประทับตรา');
+            const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+            const ctx=canvas.getContext('2d');if(!ctx)throw new Error('เบราว์เซอร์ไม่สามารถเตรียมภาพได้');
+            ctx.drawImage(image,0,0,width,height);
+            const pad=Math.max(8,Math.round(width*.012)),badgeH=Math.max(25,Math.round(width*.038));
+            const logoSize=Math.max(18,Math.round(badgeH*.70)),badgeW=Math.max(82,logoSize+58);
+            const x=width-pad-badgeW,y=height-pad-badgeH;
+            ctx.fillStyle='rgba(35,20,40,.48)';ctx.fillRect(x,y,badgeW,badgeH);
+            if(copyrightLogo)ctx.drawImage(copyrightLogo,x+6,y+Math.round((badgeH-logoSize)/2),logoSize,logoSize);
+            ctx.font='700 '+Math.max(10,Math.round(badgeH*.43))+'px Arial,sans-serif';
+            ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle='rgba(255,255,255,.92)';
+            ctx.fillText('© SPW',x+logoSize+12,y+badgeH/2);
+            let output='';
+            for(const quality of [.92,.88,.84,.80,.76]){
+              let candidate=canvas.toDataURL('image/webp',quality);
+              if(!candidate.startsWith('data:image/webp;base64,'))candidate=canvas.toDataURL('image/jpeg',quality);
+              if(candidate.length<=2200000){output=candidate;break;}
+            }
+            if(!output)throw new Error('ภาพหลังประทับตรายังใหญ่เกินกำหนด กรุณาลดขนาดภาพต้นฉบับ');
+            resolve(output);
+          }catch(error){reject(error);}
+        };
+        image.src=dataUrl;
+      });
+    }
     if(!ready())throw new Error('ต้องเข้าสู่ระบบด้วยบัญชีครูและเลือกชมรมสรรพวาทิตก่อน');
     const ep=episode||await get('novelDrafts/episodes/'+id);
     if(!ep)throw new Error('ไม่พบข้อมูลฉบับร่างของตอนนี้');
@@ -108,20 +117,29 @@
       return value;
     });
     const oldPublic=await get('public/novelReader/episodes/'+id);
+    const oldEvidence=await get('novelDrafts/copyrightEvidence/'+id);
     const sourceVersion=String(ep.pageVersion||'legacy').replace(/[^a-z0-9_-]/gi,'').slice(0,44)||'legacy';
     const pageVersion='protected_'+sourceVersion+'_'+Date.now().toString(36);
     const pageBase='public/novelReader/pages/'+id+'/'+pageVersion;
+    const pageEvidence=[];
     for(let i=0;i<pages.length;i++){
-      const protectedPage=await embedNovelCopyrightWatermark(pages[i],ep);
+      const originalSha256=await sha256DataUrl(pages[i]);
+      const protectedPage=await embedNovelCopyrightWatermark(pages[i]);
+      const publishedSha256=await sha256DataUrl(protectedPage);
+      pageEvidence.push({page:i+1,originalSha256,publishedSha256});
       await set(pageBase+'/'+String(i+1),protectedPage);
     }
     const publishedAt=Date.now();
     const publicRecord=publicEpisodeRecord(ep,pages.length,pageVersion,publishedAt);
+    const evidencePath='novelDrafts/copyrightEvidence/'+id;
+    const evidenceRecord={schemaVersion:1,status:'prepared',algorithm:'SHA-256',copyrightOwner:'ชมรมดนตรีไทยสรรพวาทิต โรงเรียนสรรพวิทยาคม',episodeId:id,episodeTitle:String(ep.title||''),episodeNumber:Number(ep.number)||1,seriesId:String(ep.seriesId||''),seriesTitle:String(ep.seriesTitle||''),pageCount:pages.length,sourcePath:sourcePath,sourcePageVersion:ep.pageVersion||null,publishedPageVersion:pageVersion,pages:pageEvidence,createdAt:oldEvidence&&oldEvidence.createdAt||Date.now(),recordedAt:Date.now(),publishedAt};
+    await set(evidencePath,evidenceRecord);
     await set('public/novelReader/episodes/'+id,publicRecord);
     await upd('novelDrafts/episodes/'+id,{
       status:'published',publishStatus:'published',publishError:null,
       publishedAt,lastPublishAttemptAt:publishedAt,updatedAt:Date.now()
     });
+    await upd(evidencePath,{status:'published',publishedAt,recordedAt:Date.now()});
     if(oldPublic&&oldPublic.pageVersion&&oldPublic.pageVersion!==pageVersion){
       try{await del('public/novelReader/pages/'+id+'/'+oldPublic.pageVersion);}catch(cleanError){console.warn('Old public novel version cleanup failed',id,cleanError);}
     }else if(oldPublic&&!oldPublic.pageVersion){
@@ -145,6 +163,13 @@
     }
   }
   const pendingDonations=()=>Object.entries(D.donations||{}).filter(([,v])=>v&&v.status==='pending').map(([id,v])=>({...v,id}));
+  function copyrightEvidenceOpen(id){
+    const record=(D.copyrightEvidence||{})[id];
+    if(!record)return toast('ยังไม่มีหลักฐานลิขสิทธิ์สำหรับตอนนี้ · กดเพิ่มลายน้ำ/เก็บหลักฐานก่อน');
+    const pages=Array.isArray(record.pages)?record.pages:[];
+    const rows=pages.map(p=>'<tr><td>'+esc(p.page)+'</td><td><code>'+esc(p.originalSha256||'-')+'</code></td><td><code>'+esc(p.publishedSha256||'-')+'</code></td></tr>').join('');
+    return modal('<h3>หลักฐานลิขสิทธิ์ · '+esc(record.episodeTitle||id)+'</h3><div class="note">เจ้าของผลงาน: '+esc(record.copyrightOwner||'ชมรมสรรพวาทิต')+'<br>เรื่อง: '+esc(record.seriesTitle||'-')+' · EP.'+esc(record.episodeNumber||'-')+'<br>เผยแพร่: '+dateTH(record.publishedAt)+'<br>บันทึกหลักฐาน: '+dateTH(record.recordedAt)+'<br>อัลกอริทึม: '+esc(record.algorithm||'SHA-256')+' · '+esc(record.pageCount||pages.length)+' หน้า</div><div style="overflow:auto;max-height:52vh;margin-top:12px"><table class="table"><thead><tr><th>หน้า</th><th>Hash ต้นฉบับ</th><th>Hash ไฟล์เผยแพร่</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="muted">ค่า Hash ใช้ตรวจว่าไฟล์ตรงกับภาพต้นฉบับและไฟล์ที่เผยแพร่ที่บันทึกไว้หรือไม่ เป็นหลักฐานประกอบการระบุแหล่งที่มา ไม่ใช่การจดทะเบียนลิขสิทธิ์</p><div class="row" style="margin-top:14px"><button class="btn gold grow" data-close>ปิด</button></div>',{wide:true});
+  }
   const pendingComments=()=>Object.entries(D.comments||{}).flatMap(([episode,r])=>Object.entries(r||{}).filter(([,v])=>v&&v.status==='pending').map(([id,v])=>({...v,id,episode})));
   const viewCount=()=>Object.values(D.views||{}).reduce((n,eps)=>n+Object.values(eps||{}).reduce((m,days)=>m+Object.keys(days||{}).length,0),0);
   const reactionCount=()=>Object.values(D.reactions||{}).reduce((n,eps)=>n+Object.keys(eps||{}).length,0);
@@ -164,7 +189,7 @@
       const state=e.status==='published'?'เผยแพร่แล้ว':e.status==='scheduled'?'อยู่ในคิวเผยแพร่':e.status==='publishing'?'กำลังเผยแพร่':'ฉบับร่าง';
       const publishIssue=e.publishStatus==='error'?'<div class="note warn" style="margin-top:6px">เผยแพร่ไม่สำเร็จ: '+esc(e.publishError||'ไม่ทราบสาเหตุ')+'</div>':'';
       const publishHint=e.status==='scheduled'&&e.publishStatus!=='error'?'<div class="muted">ระบบจะตรวจและเผยแพร่เมื่อถึงกำหนด เมื่อครูเปิดหน้าจัดการ หรือเมื่อ Workflow ทำงาน</div>':'';
-      return '<div class="mrow" style="align-items:flex-start"><span class="grow"><b>'+esc(e.title||'ไม่ระบุชื่อ')+'</b><span class="muted">'+state+(e.seriesTitle?' · '+esc(e.seriesTitle)+' · EP.'+esc(e.number||'—'):'')+' · '+(e.publishAt?dateTH(e.publishAt):'ไม่กำหนดเวลา')+' · '+(e.pageCount||0)+' หน้า'+(e.youtubeVideoId?' · มีเพลง YouTube':'')+'</span>'+publishHint+publishIssue+'</span><div class="row wrap"><button class="btn sm ghost" data-act="novelEdit" data-id="'+esc(e.id)+'">แก้ไข</button>'+(e.status==='published'?'<button class="btn sm ghost" data-act="novelUnpublish" data-id="'+esc(e.id)+'">ถอนเผยแพร่</button>':'')+(e.status==='scheduled'?'<button class="btn sm ghost" data-act="novelRetryPublish" data-id="'+esc(e.id)+'">ส่งเข้าคิวใหม่</button>':'')+'<button class="btn sm danger" data-act="novelDelete" data-id="'+esc(e.id)+'">ลบ</button></div></div>';
+      return '<div class="mrow" style="align-items:flex-start"><span class="grow"><b>'+esc(e.title||'ไม่ระบุชื่อ')+'</b><span class="muted">'+state+(e.seriesTitle?' · '+esc(e.seriesTitle)+' · EP.'+esc(e.number||'—'):'')+' · '+(e.publishAt?dateTH(e.publishAt):'ไม่กำหนดเวลา')+' · '+(e.pageCount||0)+' หน้า'+(e.youtubeVideoId?' · มีเพลง YouTube':'')+'</span>'+publishHint+publishIssue+'</span><div class="row wrap"><button class="btn sm ghost" data-act="novelEdit" data-id="'+esc(e.id)+'">แก้ไข</button>'+(e.status==='published'?(D.copyrightEvidence&&D.copyrightEvidence[e.id]?'<button class="btn sm ghost" data-act="novelCopyrightEvidence" data-id="'+esc(e.id)+'">หลักฐานลิขสิทธิ์</button>':'<button class="btn sm ghost" data-act="novelRetryPublish" data-id="'+esc(e.id)+'">เพิ่มลายน้ำ/เก็บหลักฐาน</button>')+'<button class="btn sm ghost" data-act="novelUnpublish" data-id="'+esc(e.id)+'">ถอนเผยแพร่</button>':'')+(e.status==='scheduled'?'<button class="btn sm ghost" data-act="novelRetryPublish" data-id="'+esc(e.id)+'">ส่งเข้าคิวใหม่</button>':'')+'<button class="btn sm danger" data-act="novelDelete" data-id="'+esc(e.id)+'">ลบ</button></div></div>';
     }).join('')||'<div class="empty">ยังไม่มีตอน</div>')+'</section>';
     b+='<section class="card"><div class="lb">แจ้งบริจาครอตรวจสอบ ('+donations.length+')</div>'+(donations.map(d=>'<div class="mrow"><span class="grow"><b>'+money(d.amount)+' บาท · '+esc(d.method==='promptpay'?'พร้อมเพย์':'TrueMoney')+'</b><span class="muted">'+esc(d.name||'ไม่ประสงค์ออกนาม')+' · '+dateTH(d.transferAt)+'</span></span><button class="btn sm" data-act="novelDonationOpen" data-id="'+esc(d.id)+'">ตรวจสอบ</button></div>').join('')||'<div class="empty">ไม่มีรายการค้างตรวจ</div>')+'</section>';
     b+='<section class="card"><div class="lb">ความคิดเห็นรอตรวจสอบ ('+comments.length+')</div>'+(comments.map(c=>'<div class="mrow"><span class="grow"><b>'+esc(c.name||'ผู้สนับสนุน')+'</b><span class="muted">'+esc(c.text||'')+'</span></span><button class="btn sm" data-act="novelCommentOpen" data-id="'+esc(c.id)+'" data-episode="'+esc(c.episode)+'">ตรวจสอบ</button></div>').join('')||'<div class="empty">ไม่มีความคิดเห็นค้างตรวจ</div>')+'</section>';
@@ -664,6 +689,7 @@
     novelEdit:d=>episodeForm(d.id),
     novelSettings:settingsForm,
     novelDonationOpen:d=>donationOpen(d.id),
+    novelCopyrightEvidence:d=>copyrightEvidenceOpen(d.id),
     novelCommentOpen:d=>commentOpen(d.id,d.episode),
     novelUnpublish:d=>unpublishEpisode(d.id),
     novelDelete:d=>deleteEpisode(d.id),
