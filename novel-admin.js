@@ -58,6 +58,43 @@
     };
   }
   async function publishEpisodeNow(id,episode){
+  async function embedNovelCopyrightWatermark(dataUrl,episode){
+    return new Promise((resolve,reject)=>{
+      const image=new Image();
+      image.onerror=()=>reject(new Error('ไม่สามารถเตรียมภาพสำหรับใส่ลายน้ำลิขสิทธิ์ได้'));
+      image.onload=()=>{
+        try{
+          const width=image.naturalWidth,height=image.naturalHeight;
+          if(!width||!height||width*height>18000000)throw new Error('ขนาดภาพเกินขีดจำกัดสำหรับใส่ลายน้ำ กรุณาปรับขนาดภาพแล้วลองอีกครั้ง');
+          const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+          const ctx=canvas.getContext('2d');if(!ctx)throw new Error('เบราว์เซอร์ไม่สามารถเตรียมภาพลายน้ำได้');
+          ctx.drawImage(image,0,0,width,height);
+          const episodeLabel='EP.'+(Number(episode.number)||1);
+          const mark='© SAPPHAWATHIT · OFFICIAL READER · '+episodeLabel+' · NO REPOST';
+          const fontSize=Math.max(22,Math.min(54,Math.round(width/40)));
+          const span=Math.ceil(Math.sqrt(width*width+height*height)*1.35);
+          ctx.save();ctx.translate(width/2,height/2);ctx.rotate(-Math.PI/6);
+          ctx.font='700 '+fontSize+'px Arial, sans-serif';ctx.textBaseline='middle';ctx.textAlign='left';
+          ctx.lineWidth=Math.max(2,fontSize*.08);ctx.strokeStyle='rgba(34,17,39,.48)';ctx.fillStyle='rgba(255,255,255,.28)';
+          for(let y=-span;y<=span;y+=fontSize*5){for(let x=-span;x<=span;x+=fontSize*20){ctx.strokeText(mark,x,y);ctx.fillText(mark,x,y);}}
+          ctx.restore();
+          const badge='© SAPPHAWATHIT · '+episodeLabel,pad=Math.max(10,Math.round(width/100)),badgeHeight=Math.max(30,Math.round(width/38));
+          ctx.font='700 '+Math.max(14,Math.round(width/82))+'px Arial, sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';
+          const badgeWidth=ctx.measureText(badge).width+pad*2;ctx.fillStyle='rgba(37,19,41,.62)';ctx.fillRect(width-badgeWidth-pad,height-badgeHeight-pad,badgeWidth,badgeHeight);
+          ctx.fillStyle='rgba(255,255,255,.96)';ctx.fillText(badge,width-pad,height-badgeHeight/2-pad);
+          let output='';
+          for(const quality of [.92,.88,.84,.80,.76]){
+            let candidate=canvas.toDataURL('image/webp',quality);
+            if(!candidate.startsWith('data:image/webp;base64,'))candidate=canvas.toDataURL('image/jpeg',quality);
+            if(candidate.length<=2200000){output=candidate;break;}
+          }
+          if(!output)throw new Error('ภาพหลังใส่ลายน้ำยังมีขนาดใหญ่เกินกำหนด กรุณาลดขนาดภาพต้นฉบับ');
+          resolve(output);
+        }catch(error){reject(error);}
+      };
+      image.src=dataUrl;
+    });
+  }
     if(!ready())throw new Error('ต้องเข้าสู่ระบบด้วยบัญชีครูและเลือกชมรมสรรพวาทิตก่อน');
     const ep=episode||await get('novelDrafts/episodes/'+id);
     if(!ep)throw new Error('ไม่พบข้อมูลฉบับร่างของตอนนี้');
@@ -70,10 +107,13 @@
       if(typeof value!=='string'||!/^data:image\/(jpeg|png|webp);base64,/i.test(value)||value.length>2200000)throw new Error('ภาพหน้า '+(i+1)+' ไม่สมบูรณ์หรือใหญ่เกินกำหนด');
       return value;
     });
-    const pageVersion=ep.pageVersion||('legacy_'+Date.now());
+    const oldPublic=await get('public/novelReader/episodes/'+id);
+    const sourceVersion=String(ep.pageVersion||'legacy').replace(/[^a-z0-9_-]/gi,'').slice(0,44)||'legacy';
+    const pageVersion='protected_'+sourceVersion+'_'+Date.now().toString(36);
     const pageBase='public/novelReader/pages/'+id+'/'+pageVersion;
     for(let i=0;i<pages.length;i++){
-      await set(pageBase+'/'+String(i+1),pages[i]);
+      const protectedPage=await embedNovelCopyrightWatermark(pages[i],ep);
+      await set(pageBase+'/'+String(i+1),protectedPage);
     }
     const publishedAt=Date.now();
     const publicRecord=publicEpisodeRecord(ep,pages.length,pageVersion,publishedAt);
@@ -82,6 +122,11 @@
       status:'published',publishStatus:'published',publishError:null,
       publishedAt,lastPublishAttemptAt:publishedAt,updatedAt:Date.now()
     });
+    if(oldPublic&&oldPublic.pageVersion&&oldPublic.pageVersion!==pageVersion){
+      try{await del('public/novelReader/pages/'+id+'/'+oldPublic.pageVersion);}catch(cleanError){console.warn('Old public novel version cleanup failed',id,cleanError);}
+    }else if(oldPublic&&!oldPublic.pageVersion){
+      try{const legacy=await get('public/novelReader/pages/'+id);for(const key of Object.keys(legacy||{}).filter(k=>/^[0-9]+$/.test(k)))await del('public/novelReader/pages/'+id+'/'+key);}catch(cleanError){console.warn('Legacy public novel cleanup failed',id,cleanError);}
+    }
     if(D.drafts)D.drafts[id]={...ep,status:'published',publishStatus:'published',publishError:null,publishedAt,lastPublishAttemptAt:publishedAt};
     return publicRecord;
   }

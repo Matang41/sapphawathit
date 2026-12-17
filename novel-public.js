@@ -182,7 +182,24 @@
     }
     return '<section class="nr-series-nav nr-series-ongoing"><div class="nr-kicker">TO BE CONTINUED</div><h2>โปรดติดตามตอนต่อไป</h2><p>'+(episode.seriesId?'ตอนต่อไปของเรื่อง '+seriesTitle+' กำลังอยู่ระหว่างการจัดทำ':'ขอบคุณที่อ่านตอนนี้ โปรดติดตามการอัปเดตจากห้องอ่านนิยายภาพสรรพวาทิต')+'</p></section>';
   }
+  function copyrightWatermarkHTML(episode){
+    const label='© SAPPHAWATHIT · '+(episode.seriesTitle||'OFFICIAL READER')+' · EP.'+(episode.number||'—')+' · NO REPOST';
+    return '<div class="nr-protection-watermark" aria-hidden="true">'+Array.from({length:12},()=>'<span>'+esc(label)+'</span>').join('')+'</div>';
+  }
+  function installReaderProtection(){
+    document.addEventListener('contextmenu',event=>{if(event.target&&event.target.closest&&event.target.closest('.nr-pages'))event.preventDefault();},true);
+    document.addEventListener('dragstart',event=>{if(event.target&&event.target.closest&&event.target.closest('.nr-pages'))event.preventDefault();},true);
+    document.addEventListener('selectstart',event=>{if(event.target&&event.target.closest&&event.target.closest('.nr-pages'))event.preventDefault();},true);
+    document.addEventListener('keydown',event=>{
+      if(!document.body.classList.contains('nr-protected-reading'))return;
+      const key=String(event.key||'').toLowerCase(),modifier=event.ctrlKey||event.metaKey;
+      if((modifier&&(['s','p'].includes(key)||(event.shiftKey&&key==='s')))||event.key==='PrintScreen'){
+        event.preventDefault();event.stopPropagation();
+      }
+    },true);
+  }
   function renderEpisode(){
+    document.body.classList.add('nr-protected-reading');
     const e=current, pageHTML=(e.pages||[]).map((src,i)=>'<img class="nr-page" loading="'+(i<2?'eager':'lazy')+'" src="'+safeImage(src)+'" alt="'+esc(e.title)+' หน้า '+(i+1)+'">').join('');
     const counts={};Object.values(e.reactions||{}).forEach(x=>{if(x&&x.emoji)counts[x.emoji]=(counts[x.emoji]||0)+1;});
     const my=visitor&&e.reactions[visitor]?e.reactions[visitor].emoji:'', emoji=['😍','💜','👏','😂','🥹'];
@@ -194,7 +211,7 @@
     const comments=settings.commentsEnabled===false?'':'<section class="nr-panel"><h3>ความคิดเห็นของผู้อ่าน</h3><p class="nr-muted">ความคิดเห็นจะแสดงหลังผู้ดูแลตรวจสอบแล้ว</p>'+(visitor?'<form id="nr-comment-form"><div class="nr-field"><label for="nr-comment-name">ชื่อที่แสดง (ไม่บังคับ)</label><input id="nr-comment-name" maxlength="40" placeholder="ไม่ระบุชื่อก็ได้"></div><div class="nr-field"><label for="nr-comment-text">เขียนความคิดเห็น</label><textarea id="nr-comment-text" maxlength="500" required placeholder="แบ่งปันความรู้สึกหลังอ่านเรื่องนี้"></textarea></div><button class="nr-btn" type="submit">ส่งความคิดเห็น</button></form>':'<p class="nr-muted">ระบบความคิดเห็นยังไม่พร้อม กรุณาลองใหม่ภายหลัง</p>')+'<div id="nr-comments">'+Object.values(e.comments||{}).sort((a,b)=>(b.at||0)-(a.at||0)).map(c=>'<div class="nr-comment"><b>'+esc(c.name||'ผู้สนับสนุน')+'</b><div>'+esc(c.text||'')+'</div><div class="nr-small">'+fmt(c.at)+'</div></div>').join('')+'</div></section>';
     const category=categoryForEpisode(e),episodeTags=tagsForEpisode(e);
     const taxonomy='<div class="nr-taxonomy"><a class="nr-chip" href="#category='+encodeURIComponent(category)+'">'+esc(category)+'</a>'+episodeTags.map(tagMarkup).join('')+'</div>';
-    root.innerHTML='<a class="nr-back" href="#library">← กลับคลังนิยายภาพ</a><header class="nr-episode-head"><div class="nr-kicker">SAPPHAWATHIT · EPISODE '+esc(e.number||'')+'</div><h1>'+esc(e.title)+'</h1><p class="nr-muted">'+esc(e.synopsis||'')+'</p>'+taxonomy+'<div class="nr-row nr-episode-actions"><button class="nr-btn ghost" type="button" id="nr-share-episode">↗ แชร์ลิงก์ตอนนี้</button></div></header>'+music+'<div class="nr-pages">'+pageHTML+'</div><div class="nr-row" style="justify-content:space-between;margin:14px 0"><span class="nr-small">จำนวน '+e.pages.length+' หน้า · อ่านจากบนลงล่าง</span><a class="nr-btn ghost" href="#support">สนับสนุนผู้สร้าง</a></div>'+seriesNavigationHTML(e)+reaction+comments;
+    root.innerHTML='<a class="nr-back" href="#library">← กลับคลังนิยายภาพ</a><header class="nr-episode-head"><div class="nr-kicker">SAPPHAWATHIT · EPISODE '+esc(e.number||'')+'</div><h1>'+esc(e.title)+'</h1><p class="nr-muted">'+esc(e.synopsis||'')+'</p>'+taxonomy+'<div class="nr-row nr-episode-actions"><button class="nr-btn ghost" type="button" id="nr-share-episode">↗ แชร์ลิงก์ตอนนี้</button></div></header>'+music+'<div class="nr-pages">'+pageHTML+'</div>'+copyrightWatermarkHTML(e)+'<div class="nr-copyright-note">© สงวนลิขสิทธิ์โดยชมรมสรรพวาทิต · ห้ามคัดลอก ดัดแปลง หรือเผยแพร่ต่อโดยไม่ได้รับอนุญาต</div><div class="nr-row" style="justify-content:space-between;margin:14px 0"><span class="nr-small">จำนวน '+e.pages.length+' หน้า · อ่านจากบนลงล่าง</span><a class="nr-btn ghost" href="#support">สนับสนุนผู้สร้าง</a></div>'+seriesNavigationHTML(e)+reaction+comments;
     root.querySelectorAll('[data-emoji]').forEach(btn=>btn.addEventListener('click',()=>sendReaction(btn.dataset.emoji)));
     const shareButton=document.getElementById('nr-share-episode');
     if(shareButton)shareButton.addEventListener('click',()=>shareLink(episodeShareUrl(e.id),'EP.'+(e.number||'')+' · '+e.title));
@@ -246,6 +263,7 @@
     }catch(e){alert('ส่งรายการไม่สำเร็จ: '+(e.message||e));btn.disabled=false;}
   }
   function route(){
+    document.body.classList.remove('nr-protected-reading');
     const hash=location.hash||'';
     if(hash.startsWith('#episode=')){openEpisode(decodeURIComponent(hash.slice(9)));return;}
     activeCategory='';activeTag='';
@@ -267,5 +285,5 @@
       window.addEventListener('hashchange',route);
     }catch(e){showError('เปิดห้องอ่านไม่สำเร็จ: '+(e.message||e));}
   }
-  document.addEventListener('DOMContentLoaded',boot);
+  document.addEventListener('DOMContentLoaded',()=>{installReaderProtection();boot();});
 })();
