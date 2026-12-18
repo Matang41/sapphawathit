@@ -10,11 +10,11 @@
   const { $, esc, toast, modal } = M;
   const PREFIX = 'SAP-', FORM_VERSION = '1.0';
   const SCOPE_FIELDS = [
-    ['storeReference', 'อนุญาตให้เก็บภาพอ้างอิงใน Character Bible'],
-    ['aiGeneration', 'อนุญาตให้ใช้ภาพอ้างอิงสร้างภาพด้วย AI'],
+    ['store_reference', 'อนุญาตให้เก็บภาพอ้างอิงใน Character Bible'],
+    ['ai_generation', 'อนุญาตให้ใช้ภาพอ้างอิงสร้างภาพด้วย AI'],
     ['webtoon', 'อนุญาตให้ใช้ในนิยายภาพและ WEBTOON'],
     ['socialMedia', 'อนุญาตให้เผยแพร่ผ่านสื่อสังคมออนไลน์'],
-    ['schoolPublication', 'อนุญาตให้ใช้ในสื่อประชาสัมพันธ์ของโรงเรียน']
+    ['school_publication', 'อนุญาตให้ใช้ในสื่อประชาสัมพันธ์ของโรงเรียน']
   ];
   const STATUS = ['PENDING', 'ACTIVE', 'SUSPENDED', 'LEGAL_HOLD', 'WITHDRAWN'];
   const STATUS_TEXT = {
