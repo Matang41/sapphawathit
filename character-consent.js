@@ -9,6 +9,7 @@
   if (!M || !B || !A) return;
   const { $, esc, toast, modal } = M;
   const PREFIX = 'SAP-', FORM_VERSION = '1.0';
+  const isSapphawathit = () => !!(M.C && M.C.club && M.C.club.id === 'spw');
   const SCOPE_FIELDS = [
     ['store_reference', 'อนุญาตให้เก็บภาพอ้างอิงใน Character Bible'],
     ['ai_generation', 'อนุญาตให้ใช้ภาพอ้างอิงสร้างภาพด้วย AI'],
@@ -48,17 +49,17 @@
 
   A.SUBS.push({
     key: 'characterRegistry',
-    path: () => isTeacher() ? '/characterRegistry' : null,
+    path: () => isSapphawathit() && isTeacher() ? '/characterRegistry' : null,
     norm: v => v || {}
   });
   A.SUBS.push({
     key: 'characterConsents',
-    path: () => isTeacher() ? '/characterConsents' : null,
+    path: () => isSapphawathit() && isTeacher() ? '/characterConsents' : null,
     norm: v => v || {}
   });
   A.SUBS.push({
     key: 'characterAssignment',
-    path: () => !isTeacher() && currentSid() ? '/characterAssignments/' + currentSid() : null,
+    path: () => isSapphawathit() && !isTeacher() && currentSid() ? '/characterAssignments/' + currentSid() : null,
     norm: v => v || {}
   });
 
@@ -577,9 +578,10 @@
 
   A.NAVS.push({
     id: 'character-consent', label: 'ความยินยอมใช้ภาพ', icon: 'doc', order: 34,
-    show: () => isTeacher() || !!currentSid()
+    show: () => isSapphawathit() && (isTeacher() || !!currentSid())
   });
   A.V['character-consent'] = function () {
+    if (!isSapphawathit()) return { title: 'ความยินยอมใช้ภาพ', body: '<section class="card">โมดูลนี้ใช้เฉพาะชมรมสรรพวาทิต</section>' };
     return isTeacher() ? teacherPanel() : studentPanel();
   };
 
@@ -712,6 +714,7 @@
     version: FORM_VERSION,
     scopes: SCOPE_FIELDS.map(x => ({ key: x[0], label: x[1] })),
     async canUse(characterId, scope) {
+      if (!isSapphawathit()) return false;
       try {
         const rec = await B.get('/characterConsents/' + characterId);
         if (!rec) return false;
