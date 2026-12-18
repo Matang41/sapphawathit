@@ -13,7 +13,7 @@
     ['store_reference', 'อนุญาตให้เก็บภาพอ้างอิงใน Character Bible'],
     ['ai_generation', 'อนุญาตให้ใช้ภาพอ้างอิงสร้างภาพด้วย AI'],
     ['webtoon', 'อนุญาตให้ใช้ในนิยายภาพและ WEBTOON'],
-    ['socialMedia', 'อนุญาตให้เผยแพร่ผ่านสื่อสังคมออนไลน์'],
+    ['social_media', 'อนุญาตให้เผยแพร่ผ่านสื่อสังคมออนไลน์'],
     ['school_publication', 'อนุญาตให้ใช้ในสื่อประชาสัมพันธ์ของโรงเรียน']
   ];
   const STATUS = ['PENDING', 'ACTIVE', 'SUSPENDED', 'LEGAL_HOLD', 'WITHDRAWN'];
