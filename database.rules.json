@@ -969,11 +969,11 @@
   },
   "characterConsentAudit": {
    ".read": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'ntpwm2541@gmail.com' || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).exists()))",
-   ".write": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'ntpwm2541@gmail.com' || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).exists()))",
+   ".write": false,
    "$characterId": {
     ".read": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'ntpwm2541@gmail.com' || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).exists())) || (auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@sappha.ac.th') && root.child('characterRegistry').child($characterId).child('accountSid').val() == auth.token.email.replace('@sappha.ac.th', '') && root.child('characterAssignments').child(auth.token.email.replace('@sappha.ac.th', '')).child('characterId').val() == $characterId)",
     "$eventId": {
-     ".write": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'ntpwm2541@gmail.com' || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).exists())) || ((auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@sappha.ac.th') && root.child('characterRegistry').child($characterId).child('accountSid').val() == auth.token.email.replace('@sappha.ac.th', '') && root.child('characterAssignments').child(auth.token.email.replace('@sappha.ac.th', '')).child('characterId').val() == $characterId) && !data.exists())",
+     ".write": "!data.exists() && ((auth != null && auth.token.email_verified == true && (auth.token.email == 'ntpwm2541@gmail.com' || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).exists())) || ((auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@sappha.ac.th') && root.child('characterRegistry').child($characterId).child('accountSid').val() == auth.token.email.replace('@sappha.ac.th', '') && root.child('characterAssignments').child(auth.token.email.replace('@sappha.ac.th', '')).child('characterId').val() == $characterId)))",
      ".validate": "newData.hasChildren(['action','at']) && newData.child('action').isString() && newData.child('action').val().length <= 80 && newData.child('at').isNumber()"
     }
    }
