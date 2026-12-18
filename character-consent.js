@@ -527,9 +527,9 @@
       '<p>วัตถุประสงค์: เก็บรักษาภาพอ้างอิงและใช้ตามขอบเขตที่ผู้ลงนามเลือกไว้เท่านั้น โดยไม่ถือว่าการอนุญาตข้อหนึ่งครอบคลุมข้ออื่น</p>' +
       row('1. คำตอบและลายมือชื่อนักเรียน', student.scopes) +
       '<p>ผู้ลงนาม: ' + esc(student.signerName || '-') + ' · ลงนามเมื่อ ' + esc(stamp(student.signedAt)) + '</p>' + img(student.signature, 'ลายมือชื่อนักเรียน') +
-      (student.evidence ? '<p>หลักฐานนักเรียน: ' + esc(student.evidence.name) + ' (' + esc(student.evidence.type) + ')</p>' : '') +
+      (student.evidence ? '<p>หลักฐานนักเรียน: ' + esc(student.evidence.name) + ' (' + esc(student.evidence.type) + ') · SHA-256: ' + esc(student.evidence.sha256 || '-') + '</p>' : '') +
       '<hr><h4>2. คำตอบและลายมือชื่อผู้ปกครอง</h4>' +
-      (parent ? row('ขอบเขตที่ผู้ปกครองอนุญาต', parent.scopes) + '<p>ผู้ลงนาม: ' + esc(parent.signerName || '-') + ' · ความสัมพันธ์: ' + esc(parent.relation || '-') + ' · ลงนามเมื่อ ' + esc(stamp(parent.signedAt)) + '</p>' + img(parent.signature, 'ลายมือชื่อผู้ปกครอง') + (parent.evidence ? '<p>แนบหลักฐาน: ' + esc(parent.evidence.name) + ' (' + esc(parent.evidence.type) + ')</p>' : '') : '<p>ยังไม่มีลายมือชื่อผู้ปกครอง</p>') +
+      (parent ? row('ขอบเขตที่ผู้ปกครองอนุญาต', parent.scopes) + '<p>ผู้ลงนาม: ' + esc(parent.signerName || '-') + ' · ความสัมพันธ์: ' + esc(parent.relation || '-') + ' · ลงนามเมื่อ ' + esc(stamp(parent.signedAt)) + '</p>' + img(parent.signature, 'ลายมือชื่อผู้ปกครอง') + (parent.evidence ? '<p>แนบหลักฐาน: ' + esc(parent.evidence.name) + ' (' + esc(parent.evidence.type) + ') · SHA-256: ' + esc(parent.evidence.sha256 || '-') + '</p>' : '') : '<p>ยังไม่มีลายมือชื่อผู้ปกครอง</p>') +
       '<hr><h4>3. ผลการตรวจสอบของครูที่ปรึกษา</h4><p>สถานะ: <b>' + esc(statusOf(rec, parent)) + '</b> · ผู้ตรวจสอบ: ' + esc(rec.reviewedBy || '-') + ' · เมื่อ ' + esc(stamp(rec.reviewedAt)) + '</p>' +
       (rec.reviewNote ? '<p>หมายเหตุ: ' + esc(rec.reviewNote) + '</p>' : '') + img(teacherSig, 'ลายมือชื่อครูผู้ตรวจสอบ') +
       '<div style="margin-top:18px;font-size:12px">เวอร์ชันแบบฟอร์ม ' + FORM_VERSION + ' · ค่า Hash (SHA-256): ' + esc(rec.recordHash || student.contentHash || '-') + '</div>' +
