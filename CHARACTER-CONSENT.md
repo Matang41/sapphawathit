@@ -17,12 +17,12 @@
 
 ## ขอบเขตความยินยอม
 
-สิทธิ์ถูกบันทึกแยกเป็น Boolean 5 ประเภท:
-- `storeReference` — เก็บภาพอ้างอิงใน Character Bible
-- `aiGeneration` — ใช้ภาพอ้างอิงสร้างภาพด้วย AI
+สิทธิ์ถูกบันทึกแยกเป็น Boolean 5 ประเภท โดยรหัสขอบเขตใช้ snake_case ตามแบบฟอร์ม:
+- `store_reference` — เก็บภาพอ้างอิงใน Character Bible
+- `ai_generation` — ใช้ภาพอ้างอิงสร้างภาพด้วย AI
 - `webtoon` — ใช้ในนิยายภาพและ WEBTOON
 - `socialMedia` — เผยแพร่ผ่านสื่อสังคมออนไลน์
-- `schoolPublication` — ใช้ในสื่อประชาสัมพันธ์ของโรงเรียน
+- `school_publication` — ใช้ในสื่อประชาสัมพันธ์ของโรงเรียน
 
 ระบบไม่อนุมานสิทธิ์จากการเลือกข้ออื่น การไม่อนุญาตทุกข้อยังส่งแบบฟอร์มได้ และไม่มีการเปลี่ยนสถานะสมาชิกชมรมจากคำตอบนี้
 
@@ -42,13 +42,13 @@
 ระบบอื่นที่เกี่ยวข้องกับภาพต้องเรียกตรวจสิทธิ์แบบ fail-closed ก่อนเก็บ ใช้ AI หรือเผยแพร่:
 
 ```js
-const allowed = await window.CharacterConsent.canUse('SAP-012', 'aiGeneration');
+const allowed = await window.CharacterConsent.canUse('SAP-012', 'ai_generation');
 if (!allowed) {
   throw new Error('ยังไม่มีความยินยอมสำหรับการใช้งานประเภทนี้');
 }
 ```
 
-ค่า `scope` ที่ใช้ได้คือ `storeReference`, `aiGeneration`, `webtoon`, `socialMedia`, `schoolPublication`; หากโมดูลอื่นไม่ได้เรียกตรวจ API นี้ จะยังไม่ถูกป้องกันโดยอัตโนมัติ ต้องเชื่อมจุดใช้งานภาพทุกจุดก่อนเปิดใช้จริง
+ค่า `scope` ที่ใช้ได้คือ `store_reference`, `ai_generation`, `webtoon`, `socialMedia`, `school_publication`; หากโมดูลอื่นไม่ได้เรียกตรวจ API นี้ จะยังไม่ถูกป้องกันโดยอัตโนมัติ ต้องเชื่อมจุดใช้งานภาพทุกจุดก่อนเปิดใช้จริง
 
 ## สถานะ
 
