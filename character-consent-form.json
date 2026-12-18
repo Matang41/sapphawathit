@@ -1,0 +1,129 @@
+{
+  "form_id": "sapphawathit_character_consent",
+  "title": "แบบแสดงความยินยอมการใช้ภาพอ้างอิงบุคคล",
+  "description": "Sapphawathit Character Bible",
+  "version": "1.0",
+  "character_registry": "/characterRegistry",
+  "consent_records": "/characterConsents",
+  "fields": [
+    {
+      "key": "character_id",
+      "label": "กรุณาเลือกตัวละครของท่าน",
+      "type": "select",
+      "required": true,
+      "options_source": "characterAssignments",
+      "read_only_for_student": true,
+      "assigned_by": "teacher"
+    },
+    {
+      "key": "identity_confirmed",
+      "label": "ข้าพเจ้ายืนยันว่าข้อมูลตัวละครเป็นข้อมูลของตนเอง",
+      "type": "checkbox",
+      "required": true
+    },
+    {
+      "key": "store_reference",
+      "label": "อนุญาตให้เก็บภาพอ้างอิงใน Character Bible",
+      "type": "boolean",
+      "default": false,
+      "required": false
+    },
+    {
+      "key": "ai_generation",
+      "label": "อนุญาตให้ใช้ภาพอ้างอิงสร้างภาพด้วย AI",
+      "type": "boolean",
+      "default": false,
+      "required": false
+    },
+    {
+      "key": "webtoon",
+      "label": "อนุญาตให้ใช้ในนิยายภาพและ WEBTOON",
+      "type": "boolean",
+      "default": false,
+      "required": false
+    },
+    {
+      "key": "social_media",
+      "label": "อนุญาตให้เผยแพร่ผ่านสื่อสังคมออนไลน์",
+      "type": "boolean",
+      "default": false,
+      "required": false
+    },
+    {
+      "key": "school_publication",
+      "label": "อนุญาตให้ใช้ในสื่อประชาสัมพันธ์ของโรงเรียน",
+      "type": "boolean",
+      "default": false,
+      "required": false
+    },
+    {
+      "key": "guardian_consent",
+      "label": "สถานะความยินยอมผู้ปกครอง",
+      "type": "enum",
+      "options": [
+        "pending",
+        "approved",
+        "declined",
+        "not_applicable"
+      ],
+      "default": "pending",
+      "computed_from": "guardianResponse + guardianRequired"
+    },
+    {
+      "key": "withdraw_request",
+      "label": "ไม่ประสงค์ให้ใช้ภาพอ้างอิง",
+      "type": "boolean",
+      "default": false,
+      "implemented_as": "append-only withdrawalRequest event"
+    },
+    {
+      "key": "consent_status",
+      "label": "สถานะความยินยอม",
+      "type": "enum",
+      "options": [
+        "PENDING",
+        "ACTIVE",
+        "SUSPENDED",
+        "LEGAL_HOLD",
+        "WITHDRAWN"
+      ],
+      "default": "PENDING",
+      "stored_as": "status"
+    }
+  ],
+  "signatures": [
+    {
+      "key": "student_signature",
+      "required": true,
+      "identity_source": "authenticated school account + explicit confirmation"
+    },
+    {
+      "key": "guardian_signature",
+      "required_when": "guardianRequired=true",
+      "identity_source": "guardian declaration + teacher verification"
+    },
+    {
+      "key": "teacher_signature",
+      "required_for": "ACTIVE",
+      "identity_source": "authenticated teacher account + recorded review"
+    }
+  ],
+  "attachment": {
+    "accepted_types": [
+      "application/pdf",
+      "image/png",
+      "image/jpeg"
+    ],
+    "max_size_bytes": 220000,
+    "sha256": true
+  },
+  "submission": {
+    "allow_all_scopes_false": true,
+    "decline_must_not_affect_membership": true
+  },
+  "security": {
+    "student_can_read_own_assignment_and_consent": true,
+    "student_can_change_assignment": false,
+    "teacher_reviews_before_active": true
+  }
+}
