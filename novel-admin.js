@@ -232,7 +232,7 @@
         const assignment = '<div class="fld"><span>บัญชีสมาชิกที่ครูกำหนด</span><select class="in" id="cc-assign-' + esc(id) + '">' + options + '</select><div class="muted">นักเรียนไม่มีสิทธิ์เปลี่ยนรหัส SAP หรือผูกบัญชีของบุคคลอื่น</div></div>';
         body.push('<section class="card"><div class="row"><div class="grow"><b>' + esc(id) + ' · ' + esc(x.name || '') + '</b><div class="muted">' + esc(x.role || 'สมาชิก') + (x.instrument ? ' · ' + esc(x.instrument) : '') + '</div></div><span class="chip ' + STATUS_CLASS[st] + '">' + STATUS_TEXT[st] + '</span></div>');
         body.push(assignment + '<div class="row wrap"><button class="btn sm" data-act="cc-assign" data-id="' + esc(id) + '">บันทึกการผูกบัญชี</button>' +
-          (sid ? '<button class="btn sm ghost" data-act="cc-send-student" data-id="' + esc(id) + '">ส่งแบบฟอร์มให้นักเรียนรายคน</button>' : '') +
+          (sid ? '<button class="btn sm ghost" data-act="cc-send-student" data-id="' + esc(id) + '">ส่งแบบฟอร์มให้นักเรียนรายคน</button><button class="btn sm ghost" data-act="cc-copy-student">คัดลอกลิงก์แบบฟอร์ม</button>' : '') +
           (sid ? '<button class="btn sm ghost" data-act="cc-parent-link" data-id="' + esc(id) + '">สร้างลิงก์ผู้ปกครอง</button>' : '') +
           (rec.studentResponse ? '<button class="btn sm ghost" data-act="cc-pdf" data-id="' + esc(id) + '">ส่งออก PDF</button>' : '') +
           (sid ? '<button class="btn sm ghost" data-act="cc-review" data-id="' + esc(id) + '">ตรวจและลงนาม</button>' : '') + '</div>');
@@ -276,8 +276,8 @@
     const parent = link && link.guardianResponse;
     const st = statusOf(rec, parent);
     let html = '<section class="card"><div class="row"><div class="grow"><div class="lb">รหัสตัวละครของคุณ</div><h3>' + esc(id) + ' · ' + esc(assignment.characterName || reg && reg.name || 'ตัวละครของฉัน') + '</h3><div class="muted">' + esc(assignment.instrument || reg && reg.instrument || '') + '</div></div><span class="chip ' + STATUS_CLASS[st] + '">' + STATUS_TEXT[st] + '</span></div><p class="muted">การตอบแบบฟอร์มนี้เป็นทางเลือก ไม่ส่งผลต่อการเป็นสมาชิก การเข้าซ้อม การเข้าร่วมกิจกรรม หรือสิทธิประโยชน์ของชมรม</p></section>';
-    if (rec && rec.withdrawalRequest) {
-      html += '<section class="card note bad">ระบบระงับสิทธิ์การใช้ภาพตามคำขอถอนแล้วเมื่อ ' + esc(stamp(rec.withdrawalRequest.at)) + ' ติดต่อครูหากต้องการสอบถามการจัดการข้อมูลเดิม</section>';
+    if (rec && (rec.withdrawalRequest || rec.status === 'WITHDRAWN')) {
+      html += '<section class="card note bad">สถานะการใช้ภาพถูกถอน/ปิดแล้ว' + (rec.withdrawalRequest ? ' เมื่อ ' + esc(stamp(rec.withdrawalRequest.at)) : '') + ' ติดต่อครูหากต้องการสอบถามการจัดการข้อมูลเดิม</section>';
     } else {
       const response = rec && rec.studentResponse;
       html += '<section class="card"><div class="lb">แบบแสดงเจตนาและความยินยอมของนักเรียน</div><p>โปรดพิจารณาเป็นรายข้อ คุณสามารถไม่อนุญาตทุกข้อและส่งแบบฟอร์มได้ตามปกติ</p>';
@@ -601,12 +601,18 @@
     'cc-send-student': d => {
       if (!isTeacher()) return;
       const reg = registry()[d.id]; if (!reg || !reg.accountSid) return;
-      if (!window.PUSH) return toast('โมดูลแจ้งเตือนไม่พร้อม กรุณาแจ้งนักเรียนผ่านช่องทางปกติ');
+      if (!window.PUSH) return toast('ระบบแจ้งเตือนไม่พร้อม กรุณาใช้ลิงก์แบบฟอร์มส่งให้นักเรียน');
       PUSH.notify('ctreq', {
         to: [reg.accountSid], title: 'แบบแสดงความยินยอมใช้ภาพอ้างอิง',
         body: 'กรุณาเปิดแอปชมรมเพื่ออ่านและส่งคำตอบของตนเอง', url: '#/character-consent'
       });
       toast('บันทึกคำขอแจ้งเตือนรายบุคคลแล้ว — การส่งถึงเครื่องขึ้นกับการตั้งค่า Push Relay และการเปิดรับแจ้งเตือนของผู้รับ');
+    },
+    'cc-copy-student': () => {
+      if (!isTeacher()) return;
+      const l = location.origin + location.pathname + '#/character-consent';
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(l).then(() => toast('คัดลอกลิงก์แบบฟอร์มแล้ว')).catch(() => modal('<h3>ลิงก์แบบฟอร์มนักเรียน</h3><textarea class="in" rows="3" readonly>' + esc(l) + '</textarea><button class="btn ghost block" data-close>ปิด</button>', { center: true }));
+      else modal('<h3>ลิงก์แบบฟอร์มนักเรียน</h3><textarea class="in" rows="3" readonly>' + esc(l) + '</textarea><button class="btn ghost block" data-close>ปิด</button>', { center: true });
     },
     'cc-parent-link': d => { if (isTeacher()) makeGuardianLink(d.id); },
     'cc-refresh-link': d => {
