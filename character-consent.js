@@ -480,12 +480,26 @@
   async function saveGuardianRequired(id) {
     const val = ($('#cc-greq-' + id) || {}).value === 'false' ? false : true;
     const rec = consents()[id] || {};
-    if (!val && !(await M.confirmBox('ตั้งค่าไม่ต้องใช้ความยินยอมผู้ปกครอง', 'ครูต้องตรวจสอบฐานอำนาจตามกฎหมายและบันทึกเหตุผลในหน้าตรวจสอบก่อนใช้งานจริง', 'ดำเนินการต่อ', true))) return;
-    try {
-      await B.update('/characterConsents/' + id, { guardianRequired: val, status: 'PENDING', guardianRequirementChangedAt: Date.now(), guardianRequirementChangedBy: A.myName() });
-      await appendAudit(id, 'GUARDIAN_REQUIREMENT_CHANGED', { guardianRequired: val, previous: rec.guardianRequired !== false });
-      toast('บันทึกเงื่อนไขผู้ปกครองแล้ว'); A.rerender();
-    } catch (er) { toast('บันทึกไม่สำเร็จ: ' + (er.message || er)); }
+    let reason = '';
+    if (!val) {
+      const w = modal('<h3>บันทึกเหตุผลการไม่ขอความยินยอมผู้ปกครอง</h3><p class="muted">ครูต้องตรวจสอบข้อกฎหมายและอำนาจของผู้ลงนามก่อนเลือกตัวเลือกนี้</p><form id="cc-greq-form" class="form"><div class="fld"><span>เหตุผลและฐานอำนาจที่ตรวจสอบแล้ว (จำเป็น)</span><textarea id="cc-greq-reason" class="in" rows="4" required maxlength="700"></textarea></div><div class="row"><button class="btn ghost grow" type="button" data-close>ยกเลิก</button><button class="btn danger grow">บันทึก</button></div></form>', { center: true });
+      return $('#cc-greq-form', w).addEventListener('submit', async e => {
+        e.preventDefault(); reason = $('#cc-greq-reason', w).value.trim(); if (reason.length < 12) return toast('กรุณาระบุเหตุผลให้ชัดเจน');
+        w.remove(); await persist();
+      });
+    }
+    await persist();
+    async function persist() {
+      try {
+        const now = Date.now();
+        await B.update('/characterConsents/' + id, {
+          guardianRequired: val, guardianRequirementReason: val ? null : reason,
+          status: 'PENDING', guardianRequirementChangedAt: now, guardianRequirementChangedBy: A.myName()
+        });
+        await appendAudit(id, 'GUARDIAN_REQUIREMENT_CHANGED', { guardianRequired: val, previous: rec.guardianRequired !== false, reason });
+        toast('บันทึกเงื่อนไขผู้ปกครองแล้ว'); A.rerender();
+      } catch (er) { toast('บันทึกไม่สำเร็จ: ' + (er.message || er)); }
+    }
   }
 
   function buildPdfPage(id, rec, parent) {
