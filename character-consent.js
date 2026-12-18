@@ -230,7 +230,7 @@
           (sid ? '<button class="btn sm ghost" data-act="cc-review" data-id="' + esc(id) + '">ตรวจและลงนาม</button>' : '') + '</div>');
         if (token) {
           const linkLabel = link === null ? 'กำลังตรวจคำตอบผู้ปกครอง…' : link && link.guardianResponse ? 'ผู้ปกครองส่งคำตอบแล้ว' : link ? 'รอผู้ปกครองลงนาม' : 'ลิงก์หมดอายุหรือไม่พบ';
-          body.push('<div class="note">' + esc(linkLabel) + (link && !link.guardianResponse ? '<br><button class="btn sm ghost" data-act="cc-copy-parent" data-id="' + esc(id) + '">คัดลอกลิงก์ผู้ปกครอง</button>' : '') + '</div>');
+          body.push('<div class="note">' + esc(linkLabel) + '<br><button class="btn sm ghost" data-act="cc-refresh-link" data-id="' + esc(id) + '">ตรวจคำตอบล่าสุด</button>' + (link && !link.guardianResponse ? '<button class="btn sm ghost" data-act="cc-copy-parent" data-id="' + esc(id) + '">คัดลอกลิงก์ผู้ปกครอง</button>' : '') + '</div>');
         }
         body.push('<div class="fld"><span>ต้องมีความยินยอมผู้ปกครอง</span><select class="in" id="cc-greq-' + esc(id) + '"><option value="true"' + (rec.guardianRequired !== false ? ' selected' : '') + '>ต้องมี</option><option value="false"' + (rec.guardianRequired === false ? ' selected' : '') + '>ไม่ต้องมี (ครูต้องบันทึกเหตุผล)</option></select></div><button class="btn sm ghost" data-act="cc-save-greq" data-id="' + esc(id) + '">บันทึกเงื่อนไขผู้ปกครอง</button>');
         if (rec.studentResponse) body.push('<div class="note">นักเรียนลงนามเมื่อ ' + esc(stamp(rec.studentResponse.signedAt)) + ' · ' + esc(rec.studentResponse.signerName || '') + '<br>' + SCOPE_FIELDS.filter(z => rec.studentResponse.scopes && rec.studentResponse.scopes[z[0]]).length + ' ขอบเขตที่นักเรียนอนุญาต' + (rec.studentResponse.evidence ? '<br><button class="btn sm ghost" data-act="cc-evidence" data-id="' + esc(id) + '" data-party="student">ดาวน์โหลดหลักฐานนักเรียน</button>' : '') + '</div>');
@@ -287,7 +287,7 @@
         loadLink(rec.guardianLink.token);
         html += '<section class="card"><div class="lb">ความยินยอมผู้ปกครอง</div>' + (parent
           ? '<div class="note">ผู้ปกครอง: ' + esc(GUARDIAN_STATUS_TEXT[guardianConsentStatus(rec, parent)]) + ' · ' + esc(stamp(parent.signedAt)) + '<br>' + esc(parent.signerName || '') + '</div>' + scopesHTML(parent.scopes)
-          : '<div class="note warn">รอผู้ปกครองตรวจสอบและลงนาม</div><button class="btn ghost" data-act="cc-copy-parent-self">คัดลอกลิงก์ให้ผู้ปกครอง</button>') + '</section>';
+          : '<div class="note warn">รอผู้ปกครองตรวจสอบและลงนาม</div><button class="btn ghost" data-act="cc-copy-parent-self">คัดลอกลิงก์ให้ผู้ปกครอง</button>') + '<button class="btn sm ghost" data-act="cc-refresh-link-self">ตรวจคำตอบล่าสุด</button></section>';
       } else html += '<section class="card"><div class="lb">ผู้ปกครอง</div><p class="muted">ครูจะสร้างลิงก์แยกให้ผู้ปกครองลงนามเมื่อจำเป็น</p></section>';
       if (response) html += '<section class="card"><button class="btn ghost danger" data-act="cc-withdraw">ถอนความยินยอม / ไม่ประสงค์ให้ใช้ภาพต่อไป</button></section>';
     }
@@ -594,6 +594,17 @@
       toast(ok === false ? 'ระบบแจ้งเตือนไม่พร้อม ให้แจ้งนักเรียนผ่านช่องทางปกติ' : 'ส่งการแจ้งเตือนไปยังนักเรียนรายคนแล้ว');
     },
     'cc-parent-link': d => { if (isTeacher()) makeGuardianLink(d.id); },
+    'cc-refresh-link': d => {
+      if (!isTeacher()) return;
+      const rec = consents()[d.id] || {}, token = rec.guardianLink && rec.guardianLink.token;
+      if (!token) return toast('ยังไม่มีลิงก์ผู้ปกครอง');
+      delete linkCache[token]; loadLink(token); toast('กำลังตรวจคำตอบผู้ปกครองล่าสุด');
+    },
+    'cc-refresh-link-self': () => {
+      const id = (A.D.characterAssignment || {}).characterId, rec = studentRecordCache[id] || {}, token = rec.guardianLink && rec.guardianLink.token;
+      if (!token) return toast('ยังไม่มีลิงก์ผู้ปกครอง');
+      delete linkCache[token]; loadLink(token); toast('กำลังตรวจคำตอบผู้ปกครองล่าสุด');
+    },
     'cc-copy-parent': d => {
       const rec = consents()[d.id] || {}, token = rec.guardianLink && rec.guardianLink.token;
       if (!token) return;
