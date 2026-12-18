@@ -24,7 +24,7 @@ const PAGE = { spw: './index.html?club=spw', kt: './kaewthip.html?club=kt' };
 const BOOT_TEACHERS = ['ntpwm2541@gmail.com'];          // ตรงกับ teacherEmails ใน config.js
 const DEFAULT_YEAR = '2569';
 const TZ = 'Asia/Bangkok';
-const FROM_STUDENT = { leave: 1, griev: 1, tx: 1, att: 1, join: 1, ct: 1 };     // ตัวส่งแต่งข้อความเอง ส่งถึงครู
+const FROM_STUDENT = { leave: 1, griev: 1, tx: 1, att: 1, join: 1, ct: 1, consent: 1 };     // ตัวส่งแต่งข้อความเอง ส่งถึงครู
 const STAFF_OK = { ann: 1, ev: 1 };                                               // กรรมการส่งถึงสมาชิกได้
 const GROUP = { ann: 'ann', msg: 'ann', ev: 'ev', poll: 'poll', leaveok: 'own', cert: 'own', ctreq: 'own' };
 const AWAY_STEPS = [7, 14, 30];   // ชวนกลับเมื่อหายไปครบกี่วัน (ขั้นละครั้งเดียว)   // หมวดที่นักเรียนเลือกปิดได้
@@ -106,6 +106,13 @@ function handle_(cx, id, it) {
     else if (k === 'tx') { title = 'รายการเงินรออนุมัติ'; body = who + ' ส่งรายการ ' + String(it.ref || '').slice(0, 30); url = '#/finance'; }
     else if (k === 'att') { title = 'เช็กชื่อการซ้อมแล้ว'; body = who + ' บันทึกการเช็กชื่อ ' + String(it.ref || '').slice(0, 40); url = '#/practice'; }
     else if (k === 'join') { const a = db_('get', 'c/' + cid + '/applications/' + encodeURIComponent(it.ref)) || {}; if (!a.first) return 0; title = 'ใบสมัครสมาชิกใหม่'; body = (a.prefix || '') + a.first + ' ' + (a.last || '') + ' ม.' + a.grade + '/' + a.room; url = '#/join'; }
+    else if (k === 'consent') {
+      const charId = String(it.ref || '');
+      const reg = db_('get', 'characterRegistry/' + encodeURIComponent(charId)) || {};
+      const request = db_('get', 'characterConsents/' + encodeURIComponent(charId) + '/withdrawalRequest');
+      if (!/^SAP-[0-9]{3,6}$/.test(charId) || reg.accountSid !== by || !request || request.sid !== by) return 0;
+      title = 'คำขอถอนความยินยอมใช้ภาพ'; body = who + ' ขอถอนความยินยอมของ ' + charId + ' (' + String(reg.name || '').slice(0, 80) + ')'; url = '#/character-consent';
+    }
     else { const c = db_('get', 'ctoken/' + encodeURIComponent(it.ref)) || {}; if (!c.sign || c.cid !== cid) return 0; title = 'ผู้ปกครองตอบใบขออนุญาตแล้ว'; body = (c.student || '') + ' — ' + (c.sign.allow ? 'อนุญาต' : 'ไม่อนุญาต') + ' · ' + (c.title || ''); url = '#/consent'; }
     return send_(cx.tea(k), { title: title + ' · ' + club, body: body, url: page + url, tag: k + '-' + id });
   }
