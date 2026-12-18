@@ -122,8 +122,8 @@
   const GUARDIAN_STATUS_TEXT = { pending: 'รอผู้ปกครอง', approved: 'ผู้ปกครองอนุญาตบางขอบเขต', declined: 'ผู้ปกครองไม่อนุญาตทุกขอบเขต', not_applicable: 'ไม่ต้องใช้ความยินยอมผู้ปกครองตามที่ครูบันทึกเหตุผล' };
   function statusOf(rec, parentResponse) {
     if (!rec) return 'PENDING';
-    if (rec.withdrawalRequest || rec.status === 'WITHDRAWN') return 'WITHDRAWN';
     if (rec.status === 'LEGAL_HOLD') return 'LEGAL_HOLD';
+    if (rec.withdrawalRequest || rec.status === 'WITHDRAWN') return 'WITHDRAWN';
     if (rec.status === 'SUSPENDED') return 'SUSPENDED';
     if (!rec.studentResponse) return 'PENDING';
     if (rec.guardianRequired !== false && !parentResponse) return 'PENDING';
@@ -306,6 +306,7 @@
       catch (e) { link = null; }
     }
     const parent = link && link.guardianResponse;
+    if (token && !link) return toast('อ่านข้อมูลผู้ปกครองไม่สำเร็จ กรุณาตรวจสอบอีกครั้งก่อนอนุมัติ');
     if (!rec.studentResponse) return toast('ยังไม่มีคำตอบจากนักเรียน');
     if (rec.guardianRequired !== false && !parent) return toast('ยังไม่มีลายมือชื่อผู้ปกครอง');
     const html = '<h3>ตรวจสอบและลงนามโดยครู</h3><div class="note">ตัวละคร ' + esc(id + ' · ' + reg.name) + '<br>โปรดตรวจชื่อผู้ปกครอง หลักฐาน และขอบเขตการอนุญาตก่อนอนุมัติ</div>' +
@@ -568,6 +569,7 @@
       catch (e) { link = null; }
     }
     const parent = link && link.guardianResponse;
+    if (token && !link) return toast('อ่านข้อมูลผู้ปกครองไม่สำเร็จ จึงยังไม่สร้าง PDF');
     const root = document.createElement('div'); root.appendChild(buildPdfPage(id, rec, parent));
     const msg = 'Character-Consent-' + id + '.pdf';
     try {
