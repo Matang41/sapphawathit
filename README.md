@@ -61,6 +61,8 @@ PWA แบบ static ไม่มี build step (HTML + CSS + Vanilla JS) โค
 | `events.js` | ขั้นที่ 3 กิจกรรม ปฏิทิน ประกาศ วก.12 และระบบจัดวง |
 | `consent.js` | ขั้นที่ 4 ใบขออนุญาตผู้ปกครองสำหรับกิจกรรม (`?c=รหัส`) |
 | `character-consent.js` | ระบบความยินยอมใช้ภาพอ้างอิงและ Character Bible (`?cc=token`) · คู่มือ: `CHARACTER-CONSENT.md` |
+| `character-consent-form.json` | สัญญาโครงสร้างฟอร์ม/ลายมือชื่อ/ขอบเขตความยินยอม |
+| `character-registry-import.schema.json` | JSON Schema ตรวจสอบไฟล์นำเข้าทะเบียนตัวละคร |
 | `finance.js` | ขั้นที่ 5 การเงิน |
 | `vote.js` | ขั้นที่ 6 โหวต หยั่งเสียง ร้องทุกข์ |
 | `alumni.js` | ขั้นที่ 7 ทำเนียบ และการขึ้นปีการศึกษา |
