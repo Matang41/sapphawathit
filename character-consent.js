@@ -472,6 +472,7 @@
       const request = Object.assign({ reason: 'ผู้ใช้ไม่ประสงค์ให้ใช้ภาพต่อไป' }, actor());
       await B.set('/characterConsents/' + id + '/withdrawalRequest', request);
       await appendAudit(id, 'WITHDRAWAL_REQUESTED', { by: actor() });
+      if (window.PUSH) PUSH.notify('consent', { ref: id });
       studentRecordCache[id] = Object.assign({}, studentRecordCache[id] || {}, { withdrawalRequest: request });
       toast('บันทึกคำขอถอนแล้ว — ปิดสิทธิ์การใช้ภาพทันที'); A.rerender();
     } catch (er) { toast('ถอนความยินยอมไม่สำเร็จ: ' + (er.message || er), 5000); }
@@ -610,7 +611,7 @@
       '<div class="fld"><span>ขอบเขตการอนุญาตของผู้ปกครอง</span><div class="checks">' + scopeInputs('par', null) + '</div></div>' +
       '<div class="fld"><span>ชื่อ-สกุลผู้ปกครอง</span><input class="in" id="cc-parent-name" required maxlength="120" autocomplete="name"></div>' +
       '<div class="fld"><span>เกี่ยวข้องเป็น</span><select class="in" id="cc-parent-relation"><option>บิดา</option><option>มารดา</option><option>ผู้ใช้อำนาจปกครอง</option><option>ผู้ปกครองตามคำสั่งศาล</option><option>อื่น ๆ</option></select></div>' +
-      '<div class="fld"><span>เบอร์ติดต่อ (เพื่อให้ครูตรวจสอบคำตอบ)</span><input class="in" id="cc-parent-phone" class="in" inputmode="tel" autocomplete="tel" maxlength="20"></div>' +
+      '<div class="fld"><span>เบอร์ติดต่อ (เพื่อให้ครูตรวจสอบคำตอบ)</span><input class="in" id="cc-parent-phone" class="in" inputmode="tel" autocomplete="tel" maxlength="20" required></div>' +
       '<label class="ck wide"><input type="checkbox" id="cc-parent-identity" required><span>ข้าพเจ้ายืนยันว่าตนเป็นผู้ปกครองหรือผู้มีอำนาจให้ความยินยอมแทนนักเรียนตามกฎหมาย</span></label>' +
       '<label class="ck wide"><input type="checkbox" id="cc-parent-esign" required><span>ข้าพเจ้ายินยอมใช้ลายมือชื่ออิเล็กทรอนิกส์และรับรองลายมือชื่อที่วาดนี้</span></label>' +
       '<div class="fld"><span>ลายมือชื่อผู้ปกครอง (ใช้นิ้วหรือเมาส์ลงนาม)</span><canvas id="cc-parent-sign" class="sig" width="640" height="220"></canvas><button type="button" class="btn ghost sm" id="cc-parent-clear">ล้างลายมือชื่อ</button></div>' +
@@ -630,7 +631,7 @@
       e.preventDefault();
       const err = msg => { const el = $('#cc-parent-error'); el.hidden = false; el.textContent = msg; };
       const name = $('#cc-parent-name').value.trim(), phone = $('#cc-parent-phone').value.trim();
-      if (name.length < 4 || !$('#cc-parent-identity').checked || !$('#cc-parent-esign').checked || cv.dataset.drawn !== '1') return err('กรุณากรอกชื่อ ยืนยันสถานะผู้ปกครอง และลงลายมือชื่อให้ครบ');
+      if (name.length < 4 || phone.replace(/[\\s+()-]/g, '').length < 9 || !$('#cc-parent-identity').checked || !$('#cc-parent-esign').checked || cv.dataset.drawn !== '1') return err('กรุณากรอกชื่อ เบอร์ติดต่อ ยืนยันสถานะผู้ปกครอง และลงลายมือชื่อให้ครบ');
       const file = $('#cc-parent-evidence').files[0];
       const btn = $('#cc-parent-form button[type=submit]'); btn.disabled = true;
       try {
