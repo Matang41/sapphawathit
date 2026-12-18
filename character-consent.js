@@ -38,7 +38,7 @@
   const stamp = n => n ? new Date(n).toLocaleString('th-TH', { dateStyle: 'long', timeStyle: 'short' }) : '—';
   const makeId = n => PREFIX + String(n).padStart(3, '0');
   const randomToken = () => {
-    const bytes = new Uint8Array(24);
+    const bytes = new Uint8Array(32);
     crypto.getRandomValues(bytes);
     return Array.from(bytes).map(x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join('');
   };
@@ -259,7 +259,7 @@
     const link = rec && rec.guardianLink ? linkCache[rec.guardianLink.token] : null;
     const parent = link && link.guardianResponse;
     const st = statusOf(rec, parent);
-    let html = '<section class="card"><div class="row"><div class="grow"><div class="lb">รหัสตัวละครของคุณ</div><h3>' + esc(id) + ' · ' + esc(reg && reg.name || 'ตัวละครของฉัน') + '</h3><div class="muted">' + esc(reg && reg.instrument || '') + '</div></div><span class="chip ' + STATUS_CLASS[st] + '">' + STATUS_TEXT[st] + '</span></div><p class="muted">การตอบแบบฟอร์มนี้เป็นทางเลือก ไม่ส่งผลต่อการเป็นสมาชิก การเข้าซ้อม การเข้าร่วมกิจกรรม หรือสิทธิประโยชน์ของชมรม</p></section>';
+    let html = '<section class="card"><div class="row"><div class="grow"><div class="lb">รหัสตัวละครของคุณ</div><h3>' + esc(id) + ' · ' + esc(assignment.characterName || reg && reg.name || 'ตัวละครของฉัน') + '</h3><div class="muted">' + esc(assignment.instrument || reg && reg.instrument || '') + '</div></div><span class="chip ' + STATUS_CLASS[st] + '">' + STATUS_TEXT[st] + '</span></div><p class="muted">การตอบแบบฟอร์มนี้เป็นทางเลือก ไม่ส่งผลต่อการเป็นสมาชิก การเข้าซ้อม การเข้าร่วมกิจกรรม หรือสิทธิประโยชน์ของชมรม</p></section>';
     if (rec && rec.withdrawalRequest) {
       html += '<section class="card note bad">ระบบระงับสิทธิ์การใช้ภาพตามคำขอถอนแล้วเมื่อ ' + esc(stamp(rec.withdrawalRequest.at)) + ' ติดต่อครูหากต้องการสอบถามการจัดการข้อมูลเดิม</section>';
     } else {
@@ -380,7 +380,7 @@
     const updates = {};
     if (rec.accountSid && rec.accountSid !== sid) updates['/characterAssignments/' + rec.accountSid] = null;
     updates['/characterRegistry/' + id + '/accountSid'] = sid || null;
-    if (sid) updates['/characterAssignments/' + sid] = { characterId: id, assignedAt: Date.now(), assignedBy: A.myName() };
+    if (sid) updates['/characterAssignments/' + sid] = { characterId: id, characterName: rec.name || '', instrument: rec.instrument || null, assignedAt: Date.now(), assignedBy: A.myName() };
     updates['/characterConsents/' + id] = Object.assign({}, consents()[id] || {}, { status: (consents()[id] && consents()[id].status) || 'PENDING', guardianRequired: true });
     try {
       await B.update('', updates);
