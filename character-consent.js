@@ -295,12 +295,15 @@
     return { title: 'ความยินยอมใช้ภาพอ้างอิง', body: html };
   }
 
-  function teacherReview(id) {
+  async function teacherReview(id) {
     const rec = consents()[id] || {};
     const reg = registry()[id] || {};
     const token = rec.guardianLink && rec.guardianLink.token;
-    if (token) loadLink(token);
-    const link = token ? linkCache[token] : null;
+    let link = null;
+    if (token) {
+      try { link = await B.get('/characterConsentLinks/' + token); linkCache[token] = link || false; }
+      catch (e) { link = null; }
+    }
     const parent = link && link.guardianResponse;
     if (!rec.studentResponse) return toast('ยังไม่มีคำตอบจากนักเรียน');
     if (rec.guardianRequired !== false && !parent) return toast('ยังไม่มีลายมือชื่อผู้ปกครอง');
@@ -558,8 +561,11 @@
   async function exportConsentPdf(id) {
     const rec = consents()[id] || {};
     const token = rec.guardianLink && rec.guardianLink.token;
-    if (token) loadLink(token);
-    const link = token ? linkCache[token] : null;
+    let link = null;
+    if (token) {
+      try { link = await B.get('/characterConsentLinks/' + token); linkCache[token] = link || false; }
+      catch (e) { link = null; }
+    }
     const parent = link && link.guardianResponse;
     const root = document.createElement('div'); root.appendChild(buildPdfPage(id, rec, parent));
     const msg = 'Character-Consent-' + id + '.pdf';
