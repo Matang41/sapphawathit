@@ -587,11 +587,12 @@
     'cc-send-student': d => {
       if (!isTeacher()) return;
       const reg = registry()[d.id]; if (!reg || !reg.accountSid) return;
-      const ok = window.PUSH && PUSH.notify('ctreq', {
+      if (!window.PUSH) return toast('โมดูลแจ้งเตือนไม่พร้อม กรุณาแจ้งนักเรียนผ่านช่องทางปกติ');
+      PUSH.notify('ctreq', {
         to: [reg.accountSid], title: 'แบบแสดงความยินยอมใช้ภาพอ้างอิง',
         body: 'กรุณาเปิดแอปชมรมเพื่ออ่านและส่งคำตอบของตนเอง', url: '#/character-consent'
       });
-      toast(ok === false ? 'ระบบแจ้งเตือนไม่พร้อม ให้แจ้งนักเรียนผ่านช่องทางปกติ' : 'ส่งการแจ้งเตือนไปยังนักเรียนรายคนแล้ว');
+      toast('บันทึกคำขอแจ้งเตือนรายบุคคลแล้ว — การส่งถึงเครื่องขึ้นกับการตั้งค่า Push Relay และการเปิดรับแจ้งเตือนของผู้รับ');
     },
     'cc-parent-link': d => { if (isTeacher()) makeGuardianLink(d.id); },
     'cc-refresh-link': d => {
