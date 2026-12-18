@@ -113,6 +113,12 @@
       '<div class="kv"><span>' + esc(label) + '</span><b>' + (scopes && scopes[key] === true ? 'อนุญาต' : 'ไม่อนุญาต') + '</b></div>'
     ).join('');
   }
+  function guardianConsentStatus(rec, parentResponse) {
+    if (rec && rec.guardianRequired === false) return 'not_applicable';
+    if (!parentResponse) return 'pending';
+    return SCOPE_FIELDS.some(([key]) => parentResponse.scopes && parentResponse.scopes[key] === true) ? 'approved' : 'declined';
+  }
+  const GUARDIAN_STATUS_TEXT = { pending: 'รอผู้ปกครอง', approved: 'ผู้ปกครองอนุญาตบางขอบเขต', declined: 'ผู้ปกครองไม่อนุญาตทุกขอบเขต', not_applicable: 'ไม่ต้องใช้ความยินยอมผู้ปกครองตามที่ครูบันทึกเหตุผล' };
   function statusOf(rec, parentResponse) {
     if (!rec) return 'PENDING';
     if (rec.withdrawalRequest || rec.status === 'WITHDRAWN') return 'WITHDRAWN';
@@ -228,7 +234,7 @@
         }
         body.push('<div class="fld"><span>ต้องมีความยินยอมผู้ปกครอง</span><select class="in" id="cc-greq-' + esc(id) + '"><option value="true"' + (rec.guardianRequired !== false ? ' selected' : '') + '>ต้องมี</option><option value="false"' + (rec.guardianRequired === false ? ' selected' : '') + '>ไม่ต้องมี (ครูต้องบันทึกเหตุผล)</option></select></div><button class="btn sm ghost" data-act="cc-save-greq" data-id="' + esc(id) + '">บันทึกเงื่อนไขผู้ปกครอง</button>');
         if (rec.studentResponse) body.push('<div class="note">นักเรียนลงนามเมื่อ ' + esc(stamp(rec.studentResponse.signedAt)) + ' · ' + esc(rec.studentResponse.signerName || '') + '<br>' + SCOPE_FIELDS.filter(z => rec.studentResponse.scopes && rec.studentResponse.scopes[z[0]]).length + ' ขอบเขตที่นักเรียนอนุญาต' + (rec.studentResponse.evidence ? '<br><button class="btn sm ghost" data-act="cc-evidence" data-id="' + esc(id) + '" data-party="student">ดาวน์โหลดหลักฐานนักเรียน</button>' : '') + '</div>');
-        if (link && link.guardianResponse) body.push('<div class="note">ผู้ปกครอง: ' + esc(link.guardianResponse.signerName || '') + ' · ลงนาม ' + esc(stamp(link.guardianResponse.signedAt)) + (link.guardianResponse.evidence ? '<br><button class="btn sm ghost" data-act="cc-evidence" data-id="' + esc(id) + '" data-party="guardian">ดาวน์โหลดหลักฐานผู้ปกครอง</button>' : '') + '</div>');
+        if (link && link.guardianResponse) body.push('<div class="note">ผู้ปกครอง: ' + esc(link.guardianResponse.signerName || '') + ' · ' + esc(GUARDIAN_STATUS_TEXT[guardianConsentStatus(rec, link.guardianResponse)]) + ' · ลงนาม ' + esc(stamp(link.guardianResponse.signedAt)) + (link.guardianResponse.evidence ? '<br><button class="btn sm ghost" data-act="cc-evidence" data-id="' + esc(id) + '" data-party="guardian">ดาวน์โหลดหลักฐานผู้ปกครอง</button>' : '') + '</div>');
         if (rec.withdrawalRequest) body.push('<div class="note bad">มีคำขอถอนความยินยอม การอนุญาตถูกปิดทันที</div>');
         if (rec.status === 'LEGAL_HOLD') body.push('<div class="note bad">ระเบียนนี้อยู่ในสถานะ Legal Hold ห้ามใช้ภาพจนกว่าครู/ผู้มีอำนาจจะปลดสถานะ</div>');
         if (rec.studentResponse) body.push('<div class="row wrap"><button class="btn sm ghost" data-act="cc-status" data-id="' + esc(id) + '" data-status="SUSPENDED">ระงับ</button><button class="btn sm ghost" data-act="cc-status" data-id="' + esc(id) + '" data-status="LEGAL_HOLD">Legal Hold</button><button class="btn sm ghost danger" data-act="cc-status" data-id="' + esc(id) + '" data-status="WITHDRAWN">ทำเครื่องหมายถอน</button></div>');
@@ -280,7 +286,7 @@
       if (rec && rec.guardianLink && rec.guardianLink.token) {
         loadLink(rec.guardianLink.token);
         html += '<section class="card"><div class="lb">ความยินยอมผู้ปกครอง</div>' + (parent
-          ? '<div class="note">ได้รับคำตอบจากผู้ปกครองแล้ว · ' + esc(stamp(parent.signedAt)) + '<br>' + esc(parent.signerName || '') + '</div>' + scopesHTML(parent.scopes)
+          ? '<div class="note">ผู้ปกครอง: ' + esc(GUARDIAN_STATUS_TEXT[guardianConsentStatus(rec, parent)]) + ' · ' + esc(stamp(parent.signedAt)) + '<br>' + esc(parent.signerName || '') + '</div>' + scopesHTML(parent.scopes)
           : '<div class="note warn">รอผู้ปกครองตรวจสอบและลงนาม</div><button class="btn ghost" data-act="cc-copy-parent-self">คัดลอกลิงก์ให้ผู้ปกครอง</button>') + '</section>';
       } else html += '<section class="card"><div class="lb">ผู้ปกครอง</div><p class="muted">ครูจะสร้างลิงก์แยกให้ผู้ปกครองลงนามเมื่อจำเป็น</p></section>';
       if (response) html += '<section class="card"><button class="btn ghost danger" data-act="cc-withdraw">ถอนความยินยอม / ไม่ประสงค์ให้ใช้ภาพต่อไป</button></section>';
