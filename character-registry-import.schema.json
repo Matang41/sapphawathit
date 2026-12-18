@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sapphawathit.example/schemas/character-registry-import.schema.json",
+  "title": "Sapphawathit Character Registry Import",
+  "type": "object",
+  "required": [
+    "project",
+    "version",
+    "organization",
+    "school",
+    "character_prefix",
+    "next_character_number",
+    "characters"
+  ],
+  "properties": {
+    "project": {
+      "const": "Sapphawathit Character Bible"
+    },
+    "version": {
+      "type": "string"
+    },
+    "organization": {
+      "type": "string"
+    },
+    "school": {
+      "type": "string"
+    },
+    "character_prefix": {
+      "const": "SAP"
+    },
+    "next_character_number": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "characters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "role",
+          "instrument"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^SAP-[0-9]{3,6}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "role": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "instrument": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
