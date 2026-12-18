@@ -227,8 +227,8 @@
           body.push('<div class="note">' + esc(linkLabel) + (link && !link.guardianResponse ? '<br><button class="btn sm ghost" data-act="cc-copy-parent" data-id="' + esc(id) + '">คัดลอกลิงก์ผู้ปกครอง</button>' : '') + '</div>');
         }
         body.push('<div class="fld"><span>ต้องมีความยินยอมผู้ปกครอง</span><select class="in" id="cc-greq-' + esc(id) + '"><option value="true"' + (rec.guardianRequired !== false ? ' selected' : '') + '>ต้องมี</option><option value="false"' + (rec.guardianRequired === false ? ' selected' : '') + '>ไม่ต้องมี (ครูต้องบันทึกเหตุผล)</option></select></div><button class="btn sm ghost" data-act="cc-save-greq" data-id="' + esc(id) + '">บันทึกเงื่อนไขผู้ปกครอง</button>');
-        if (rec.studentResponse) body.push('<div class="note">นักเรียนลงนามเมื่อ ' + esc(stamp(rec.studentResponse.signedAt)) + ' · ' + esc(rec.studentResponse.signerName || '') + '<br>' + SCOPE_FIELDS.filter(z => rec.studentResponse.scopes && rec.studentResponse.scopes[z[0]]).length + ' ขอบเขตที่นักเรียนอนุญาต</div>');
-        if (link && link.guardianResponse) body.push('<div class="note">ผู้ปกครอง: ' + esc(link.guardianResponse.signerName || '') + ' · ลงนาม ' + esc(stamp(link.guardianResponse.signedAt)) + '</div>');
+        if (rec.studentResponse) body.push('<div class="note">นักเรียนลงนามเมื่อ ' + esc(stamp(rec.studentResponse.signedAt)) + ' · ' + esc(rec.studentResponse.signerName || '') + '<br>' + SCOPE_FIELDS.filter(z => rec.studentResponse.scopes && rec.studentResponse.scopes[z[0]]).length + ' ขอบเขตที่นักเรียนอนุญาต' + (rec.studentResponse.evidence ? '<br><button class="btn sm ghost" data-act="cc-evidence" data-id="' + esc(id) + '" data-party="student">ดาวน์โหลดหลักฐานนักเรียน</button>' : '') + '</div>');
+        if (link && link.guardianResponse) body.push('<div class="note">ผู้ปกครอง: ' + esc(link.guardianResponse.signerName || '') + ' · ลงนาม ' + esc(stamp(link.guardianResponse.signedAt)) + (link.guardianResponse.evidence ? '<br><button class="btn sm ghost" data-act="cc-evidence" data-id="' + esc(id) + '" data-party="guardian">ดาวน์โหลดหลักฐานผู้ปกครอง</button>' : '') + '</div>');
         if (rec.withdrawalRequest) body.push('<div class="note bad">มีคำขอถอนความยินยอม การอนุญาตถูกปิดทันที</div>');
         if (rec.status === 'LEGAL_HOLD') body.push('<div class="note bad">ระเบียนนี้อยู่ในสถานะ Legal Hold ห้ามใช้ภาพจนกว่าครู/ผู้มีอำนาจจะปลดสถานะ</div>');
         if (rec.studentResponse) body.push('<div class="row wrap"><button class="btn sm ghost" data-act="cc-status" data-id="' + esc(id) + '" data-status="SUSPENDED">ระงับ</button><button class="btn sm ghost" data-act="cc-status" data-id="' + esc(id) + '" data-status="LEGAL_HOLD">Legal Hold</button><button class="btn sm ghost danger" data-act="cc-status" data-id="' + esc(id) + '" data-status="WITHDRAWN">ทำเครื่องหมายถอน</button></div>');
@@ -448,6 +448,7 @@
     const btn = $('#cc-student-form button[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'กำลังบันทึก…'; }
     try {
       const evidence = await readEvidence(file);
+      if (evidence) evidence.sha256 = await sha256(evidence.data);
       const response = {
         signerName: name, identityConfirmed: identity, electronicSignatureConfirmed: esign,
         signature, scopes: readScopes('stu'), signedAt: Date.now(), accountEmail: A.ME.email,
@@ -529,6 +530,25 @@
       '<div style="margin-top:12px;font-size:11px;color:#555">เอกสารนี้เป็นสำเนาข้อมูลและบันทึกการแสดงเจตนาจากระบบชมรม ต้องเก็บรักษาร่วมกับข้อมูลการตรวจสอบตัวตนและหลักฐานต้นฉบับ</div>';
     return pg;
   }
+  async function downloadEvidence(id, party) {
+    if (!isTeacher()) return;
+    const rec = consents()[id] || {};
+    let ev = rec.studentResponse && rec.studentResponse.evidence;
+    if (party === 'guardian') {
+      const token = rec.guardianLink && rec.guardianLink.token;
+      if (token) loadLink(token);
+      const link = token ? linkCache[token] : null;
+      ev = link && link.guardianResponse && link.guardianResponse.evidence;
+    }
+    if (!ev || !ev.data) return toast('ไม่พบไฟล์หลักฐาน');
+    const a = document.createElement('a');
+    a.href = ev.data;
+    a.download = id + '-' + party + '-' + M.safeName(ev.name || 'evidence');
+    document.body.appendChild(a); a.click(); a.remove();
+    await appendAudit(id, 'EVIDENCE_DOWNLOADED', { party, name: ev.name || '', sha256: ev.sha256 || null });
+    toast('ดาวน์โหลดไฟล์หลักฐานแล้ว');
+  }
+
   async function exportConsentPdf(id) {
     const rec = consents()[id] || {};
     const token = rec.guardianLink && rec.guardianLink.token;
@@ -584,6 +604,7 @@
     'cc-status': d => { if (isTeacher()) promptStatus(d.id, d.status); },
     'cc-save-greq': d => { if (isTeacher()) saveGuardianRequired(d.id); },
     'cc-pdf': d => { if (isTeacher()) exportConsentPdf(d.id); },
+    'cc-evidence': d => { if (isTeacher()) downloadEvidence(d.id, d.party); },
     'cc-withdraw': () => requestWithdrawal()
   });
 
@@ -636,6 +657,7 @@
       const btn = $('#cc-parent-form button[type=submit]'); btn.disabled = true;
       try {
         const evidence = await readEvidence(file);
+        if (evidence) evidence.sha256 = await sha256(evidence.data);
         const response = {
           signerName: name, relation: $('#cc-parent-relation').value, phone,
           identityConfirmed: true, electronicSignatureConfirmed: true,
