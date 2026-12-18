@@ -237,7 +237,7 @@
         if (link && link.guardianResponse) body.push('<div class="note">ผู้ปกครอง: ' + esc(link.guardianResponse.signerName || '') + ' · ' + esc(GUARDIAN_STATUS_TEXT[guardianConsentStatus(rec, link.guardianResponse)]) + ' · ลงนาม ' + esc(stamp(link.guardianResponse.signedAt)) + (link.guardianResponse.evidence ? '<br><button class="btn sm ghost" data-act="cc-evidence" data-id="' + esc(id) + '" data-party="guardian">ดาวน์โหลดหลักฐานผู้ปกครอง</button>' : '') + '</div>');
         if (rec.withdrawalRequest) body.push('<div class="note bad">มีคำขอถอนความยินยอม การอนุญาตถูกปิดทันที</div>');
         if (rec.status === 'LEGAL_HOLD') body.push('<div class="note bad">ระเบียนนี้อยู่ในสถานะ Legal Hold ห้ามใช้ภาพจนกว่าครู/ผู้มีอำนาจจะปลดสถานะ</div>');
-        if (rec.studentResponse) body.push('<div class="row wrap"><button class="btn sm ghost" data-act="cc-status" data-id="' + esc(id) + '" data-status="SUSPENDED">ระงับ</button><button class="btn sm ghost" data-act="cc-status" data-id="' + esc(id) + '" data-status="LEGAL_HOLD">Legal Hold</button><button class="btn sm ghost danger" data-act="cc-status" data-id="' + esc(id) + '" data-status="WITHDRAWN">ทำเครื่องหมายถอน</button></div>');
+        if (sid) body.push('<div class="row wrap"><button class="btn sm ghost" data-act="cc-status" data-id="' + esc(id) + '" data-status="SUSPENDED">ระงับ</button><button class="btn sm ghost" data-act="cc-status" data-id="' + esc(id) + '" data-status="LEGAL_HOLD">Legal Hold</button><button class="btn sm ghost danger" data-act="cc-status" data-id="' + esc(id) + '" data-status="WITHDRAWN">ทำเครื่องหมายถอน</button></div>');
         body.push('</section>');
       });
     }
