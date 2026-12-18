@@ -115,13 +115,15 @@
   }
   function statusOf(rec, parentResponse) {
     if (!rec) return 'PENDING';
-    if (rec.withdrawalRequest) return 'WITHDRAWN';
+    if (rec.withdrawalRequest || rec.status === 'WITHDRAWN') return 'WITHDRAWN';
+    if (rec.status === 'LEGAL_HOLD') return 'LEGAL_HOLD';
+    if (rec.status === 'SUSPENDED') return 'SUSPENDED';
     if (!rec.studentResponse) return 'PENDING';
     if (rec.guardianRequired !== false && !parentResponse) return 'PENDING';
     const reviewedAt = Number(rec.reviewedAt || 0);
     if ((rec.studentResponse.signedAt || 0) > reviewedAt) return 'PENDING';
     if (parentResponse && (parentResponse.signedAt || 0) > reviewedAt) return 'PENDING';
-    return STATUS.includes(rec.status) ? rec.status : 'PENDING';
+    return rec.status === 'ACTIVE' ? 'ACTIVE' : 'PENDING';
   }
   function allowed(rec, parentResponse, scope) {
     if (!rec || statusOf(rec, parentResponse) !== 'ACTIVE') return false;
