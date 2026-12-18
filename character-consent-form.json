@@ -125,5 +125,8 @@
     "student_can_read_own_assignment_and_consent": true,
     "student_can_change_assignment": false,
     "teacher_reviews_before_active": true
-  }
+  },
+  "ui_location": "แอปสรรพวาทิต > จัดการนิยายภาพ > ความยินยอมทางกฎหมาย",
+  "student_access": "ลิงก์รายบุคคลที่ครูส่งให้; ไม่แสดงเป็นเมนูหลัก",
+  "implementation_file": "novel-admin.js (embedded section; no separate JS module)"
 }
