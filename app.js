@@ -192,10 +192,10 @@
       '<div class="side-nav">' + side.map(n => '<a class="side-link' + (cur === n.id ? ' on' : '') + '" href="#/' + n.id + '">' + ic(n.icon) + n.label + (n.badge && n.badge() ? '<span class="bdg">' + n.badge() + '</span>' : '') + '</a>').join('') + '</div>' +
       '<div class="grow"></div><div class="side-foot"><img src="icons/school-logo.png" alt="ตราโรงเรียนสรรพวิทยาคม"><div>' + esc(C.club.school) + '<br>ปีการศึกษา ' + esc(year()) + '</div></div></aside>' +
       '<div class="main"><header class="topbar">' + (back ? '<a class="tb-back" href="' + back + '" aria-label="กลับ">' + ic('back') + '</a>' : (MYCLUBS.length > 1 ? '<button class="tb-logo tb-sw" data-act="switchClub" aria-label="สลับชมรม">' + brand() + '</button>' : '<span class="tb-logo">' + brand() + '</span>')) +
-      '<h1>' + esc(title) + '</h1>' + syncBadge() + '</header>' +
+      '<div class="topbar-title"><span class="tb-kicker">THAI MUSIC CLUB · DIGITAL CLUBHOUSE</span><h1>' + esc(title) + '</h1></div>' + syncBadge() + '</header>' +
       (B.mode === 'demo' ? '<div class="demo-bar">โหมดสาธิต · ข้อมูลสมมติ เก็บในเบราว์เซอร์นี้เท่านั้น</div>' : '') +
       (D.rulesOld && ME.teacher ? '<div class="demo-bar bad">Rules ในฐานข้อมูลยังเป็นรุ่นเก่า บางเมนูจะบันทึกไม่ได้ — คัดลอกไฟล์ database.rules.json ไปวางที่ Firebase Console › Realtime Database › Rules แล้วกด Publish</div>' : '') +
-      '<main class="page">' + body + '</main></div>' +
+      '<main class="page" data-page="' + esc(r.name) + '">' + body + '</main></div>' +
       '<nav class="tabbar" aria-label="เมนูหลัก">' + tabs.map(n => '<a class="' + ((n.id === 'more' ? !tabs.some(t => t.id === cur) || cur === 'more' : cur === n.id) ? 'on' : '') + '" href="#/' + n.id + '">' + ic(n.icon, 24) + '<span>' + n.label + '</span></a>').join('') + '</nav></div>';
   }
   function render() {
@@ -239,21 +239,31 @@
     const nType = t => act.filter(s => ms[s].type === t).length;
     const unassessed = act.filter(s => !insts(ms[s]).length || insts(ms[s]).some(i => !lvOf(s, i))).length;
     let b = '';
+    const statTile = (icon, label, value, detail, href, dark) => {
+      const tag = href ? 'a' : 'div';
+      return '<' + tag + ' class="tile' + (dark ? ' dark' : '') + '"' + (href ? ' href="' + href + '"' : '') + '>' +
+        '<div class="tile-head"><span class="tile-symbol">' + ic(icon, 18) + '</span><span class="lb">' + label + '</span></div>' +
+        '<div class="num">' + value + '</div><div class="muted">' + detail + '</div></' + tag + '>';
+    };
     if (!ME.teacher) {
       const m = ms[ME.sid], r = roleOf(ME.sid);
-      b += '<section class="card hero"><div class="row">' + avatar(m, 'xl ring') + '<div class="grow"><div class="hero-name">' + esc(fullName(m)) + '</div><div class="hero-sub">' + esc(cls(m) + ' · สมาชิก' + typeName(m.type) + ' · เลขประจำตัว ' + ME.sid) + '</div></div></div>' +
-        '<div class="row wrap" style="margin-top:12px;gap:8px">' + chip(roleName(r) || 'สมาชิก', 'gold') + chip(sesText(m), 'dark') + '</div></section>';
-      b += '<section class="card"><div class="lb">เครื่องดนตรีและระดับฝีมือของฉัน</div>' + (insts(m).length ? insts(m).map(i => skillLine(ME.sid, i, false)).join('') : '<div class="muted">ยังไม่ได้ระบุเครื่องดนตรี — แจ้งเลขานุการหรือครู</div>') + '</section>';
+      b += '<section class="card hero home-hero"><div class="home-hero-top"><div><div class="home-kicker">SAPPAWATHIT · THAI MUSIC CLUB</div><div class="home-caption">พื้นที่เรียนรู้และสืบสานดนตรีไทย</div></div><span class="home-mark">' + brand() + '</span></div>' +
+        '<div class="row home-profile">' + avatar(m, 'xl ring') + '<div class="grow"><div class="home-welcome">ยินดีต้อนรับ</div><div class="hero-name">' + esc(fullName(m)) + '</div><div class="hero-sub">' + esc(cls(m) + ' · สมาชิก' + typeName(m.type) + ' · เลขประจำตัว ' + ME.sid) + '</div></div></div>' +
+        '<div class="home-hero-foot"><div class="row wrap" style="gap:8px">' + chip(roleName(r) || 'สมาชิก', 'gold') + chip(sesText(m), 'dark') + '</div><span class="home-motto">เรียนรู้ · ฝึกฝน · เติบโตไปด้วยกัน</span></div></section>';
+      b += '<section class="card home-skill-card"><div class="home-section-heading"><span class="home-section-icon">' + ic('band', 19) + '</span><div><div class="lb">เส้นทางนักดนตรีของฉัน</div><div class="muted">เครื่องดนตรีและระดับฝีมือ</div></div></div>' +
+        (insts(m).length ? insts(m).map(i => skillLine(ME.sid, i, false)).join('') : '<div class="muted">ยังไม่ได้ระบุเครื่องดนตรี — แจ้งเลขานุการหรือครู</div>') + '</section>';
     } else {
-      b += '<section class="card hero"><div class="row">' + brand() + '<div class="grow"><div class="hero-name">' + esc(C.club.name) + '</div><div class="hero-sub">' + esc(C.club.full) + ' · ปีการศึกษา ' + esc(year()) + '</div></div></div></section>';
+      b += '<section class="card hero home-hero"><div class="home-hero-top"><div><div class="home-kicker">THAI MUSIC CLUB · CLUB MANAGEMENT</div><div class="home-caption">พื้นที่ดูแล พัฒนา และสืบสานดนตรีไทย</div></div><span class="home-mark">' + brand() + '</span></div>' +
+        '<div class="row home-profile"><span class="home-music-icon">' + ic('band', 34) + '</span><div class="grow"><div class="home-welcome">ยินดีต้อนรับคุณครู</div><div class="hero-name">' + esc(C.club.name) + '</div><div class="hero-sub">' + esc(C.club.full) + '</div></div></div>' +
+        '<div class="home-hero-foot"><span class="home-motto">สืบสาน · สร้างสรรค์ · สู่อนาคต</span><span class="home-year">ปีการศึกษา ' + esc(year()) + '</span></div></section>';
     }
     b += '<div class="tiles">' +
-      '<a class="tile" href="#/members"><div class="lb">สมาชิกปัจจุบัน</div><div class="num">' + act.length + '</div><div class="muted">เริ่มต้น ' + nType('start') + ' · สามัญ ' + nType('regular') + ' · วิสามัญ ' + nType('special') + '</div></a>' +
-      '<div class="tile"><div class="lb">กำหนดซ้อมเช้า</div><div class="num">' + act.filter(s => ms[s].am).length + '</div><div class="muted">คน</div></div>' +
-      '<div class="tile"><div class="lb">กำหนดซ้อมเย็น</div><div class="num">' + act.filter(s => ms[s].pm).length + '</div><div class="muted">คน</div></div>' +
-      (ME.teacher ? '<a class="tile dark" href="#/members"><div class="lb">รอประเมินฝีมือ</div><div class="num">' + unassessed + '</div><div class="muted">คน</div></a>' : '<a class="tile dark" href="#/chart"><div class="lb">ที่ปรึกษาชมรม</div><div class="num">' + advisors().length + '</div><div class="muted">ท่าน</div></a>') + '</div>';
+      statTile('users', 'สมาชิกปัจจุบัน', act.length, 'เริ่มต้น ' + nType('start') + ' · สามัญ ' + nType('regular') + ' · วิสามัญ ' + nType('special'), '#/members', false) +
+      statTile('check', 'กำหนดซ้อมเช้า', act.filter(s => ms[s].am).length, 'คน · รอบเช้า', '#/practice', false) +
+      statTile('cal', 'กำหนดซ้อมเย็น', act.filter(s => ms[s].pm).length, 'คน · รอบเย็น', '#/practice', false) +
+      (ME.teacher ? statTile('star', 'รอประเมินฝีมือ', unassessed, 'คน · ตรวจพัฒนาการสมาชิก', '#/members', true) : statTile('users', 'ที่ปรึกษาชมรม', advisors().length, 'ท่าน · ดูแผนผังชมรม', '#/chart', true)) + '</div>';
     HOME.slice().sort((x, y) => x.order - y.order).forEach(h => { try { b += h.html() || ''; } catch (e) { console.error(e); } });
-    if (can.edit()) b += '<section class="card"><div class="lb">ทางลัด</div><div class="row wrap">' +
+    if (can.edit()) b += '<section class="card home-actions"><div class="home-section-heading"><span class="home-section-icon">' + ic('plus', 19) + '</span><div><div class="lb">เครื่องมือสำหรับผู้ดูแล</div><div class="muted">ทางลัดจัดการทะเบียนสมาชิก</div></div></div><div class="row wrap">' +
       '<button class="btn" data-act="addMember">' + ic('plus', 18) + 'เพิ่มสมาชิก</button><button class="btn ghost" data-act="importMembers">' + ic('up', 18) + 'นำเข้ารายชื่อ</button><button class="btn ghost" data-act="exportMenu">' + ic('down', 18) + 'ส่งออกบอร์ด / รายชื่อ</button><button class="btn ghost" data-act="rosterExport">' + ic('down', 18) + 'รายงานรายชื่อสมาชิก (DOC/PDF)</button></div></section>';
     const noSes = act.filter(s => !ms[s].am && !ms[s].pm);
     if (ME.teacher && noSes.length) b += '<section class="card"><div class="lb">ยังไม่กำหนดรอบซ้อม ' + noSes.length + ' คน</div>' + noSes.sort(byClass).slice(0, 5).map(memberRow).join('') + '</section>';
