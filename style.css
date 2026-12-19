@@ -1125,6 +1125,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border:2px solid #B98D39; background:linear-gradient(180deg,#FFF9E9 0%,#FFFDF8 100%);
   box-shadow:0 3px 10px rgba(120,81,26,.13);
 }
+
+/* Slightly wider cards for the single-sheet poster; A4 remains compact. */
+.rp-page.poster .bx-tier .bp { width: 188px; }
+.rp-page.poster .bx-tier .bp.lg { width: 210px; }
 .rp-page.poster .bp .rp-ph,.rp-page.a4b .bp .rp-ph { border:3px solid #C7A15A; box-shadow:0 0 0 3px rgba(255,255,255,.75); }
 .rp-page.poster .bp .rp-ph.none,.rp-page.a4b .bp .rp-ph.none { background:#4A2850; color:#F0D58C; }
 .rp-page.poster .bp-n,.rp-page.a4b .bp-n { color:#32183A; font-weight:700; }
@@ -1155,11 +1159,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
    the masthead and hierarchy labels. Keep member data untouched. */
 .rp-page.poster,
 .rp-page.a4b {
-  background-color: #FBF6EC !important;
-  background-image: linear-gradient(135deg, #FFFCF6 0%, #F7EFE2 55%, #F2E7D7 100%) !important;
+  background: #FBF6EC !important;
   color: #32183A;
   border: 12px solid #35183D;
-  box-shadow: inset 0 0 0 2px #C8A45C, inset 0 0 0 6px rgba(200,164,92,.20);
+  box-shadow: 0 2px 10px rgba(37,11,46,.08);
 }
 .rp-page.poster { padding: 34px 38px 24px; }
 .rp-page.a4b { border-width: 8px; padding: 36px 40px 28px; }
