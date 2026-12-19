@@ -18,29 +18,31 @@
 
   A.SUBS.push({ key: 'finsum', path: y => 'y/' + y + '/finsum' }, { key: 'ledger', path: y => seeAll() ? 'y/' + y + '/ledger' : null });
   const pend = () => txs().filter(t => t.status === 'pending');
+  let migratedFinSummary=false;
   A.NAVS.push({ id: 'finance', label: 'การเงิน', icon: 'wallet', order: 60, badge: () => A.teacher() ? pend().length : 0 });
 
   const txs = () => Object.keys(A.D.ledger || {}).map(id => Object.assign({ id }, A.D.ledger[id])).filter(t => t.no).sort((a, b) => (b.date + b.at).localeCompare(a.date + a.at));
   function summarize(list) {
-    const s = { bal: 0, inSum: 0, outSum: 0, months: {}, n: 0, at: Date.now() };
+    const s = { bal: 0, inSum: 0, outSum: 0, months: {}, n: 0, at: Date.now(), schema: 2 };
     list.filter(t => t.status === 'approved' && t.fundType !== 'weekly_savings' && !(t.title||'').startsWith('เงินเก็บรายสัปดาห์')).forEach(t => { const k = t.date.slice(0, 7), a = +t.amount || 0; s.months[k] = s.months[k] || { in: 0, out: 0 }; if (t.kind === 'in') { s.inSum += a; s.months[k].in += a; } else { s.outSum += a; s.months[k].out += a; } s.n++; });
     ['inSum', 'outSum'].forEach(k => s[k] = Math.round(s[k] * 100) / 100); s.bal = Math.round((s.inSum - s.outSum) * 100) / 100; return s;
   }
   const sum = () => seeAll() ? summarize(txs()) : Object.assign({ bal: 0, inSum: 0, outSum: 0, months: {} }, A.D.finsum || {});
-  function savingsSummary() { const list=txs().filter(t=>(t.fundType==='weekly_savings'||(t.title||'').startsWith('เงินเก็บรายสัปดาห์'))&&t.status==='approved'); const s={total:0,held:0,transferred:0,combined:0,items:list.length}; list.forEach(t=>{const a=+t.amount||0;s.total+=a;const h=t.fundStatus||'held';if(s[h]!==undefined)s[h]+=a;}); Object.keys(s).filter(k=>k!=='items').forEach(k=>s[k]=Math.round(s[k]*100)/100);return s; }
+  function savingsSummary() { const list=txs().filter(t=>(t.fundType==='weekly_savings'||(t.title||'').startsWith('เงินเก็บรายสัปดาห์'))&&t.status==='approved'); const s={total:0,held:0,transferred:0,combined:0,mixed:0,items:list.length}; list.forEach(t=>{const a=+t.amount||0;s.total+=a;if(t.fundBreakdown){['held','transferred','combined'].forEach(k=>s[k]+=+t.fundBreakdown[k]||0);}else{const h=t.fundStatus||'held';if(s[h]!==undefined)s[h]+=a;}}); Object.keys(s).filter(k=>k!=='items').forEach(k=>s[k]=Math.round(s[k]*100)/100);return s; }
   /* ครูเขียนสรุปให้สมาชิกอ่าน ทุกครั้งที่สถานะรายการเปลี่ยน */
   function publish(changed) { const list = txs().map(t => changed && t.id === changed.id ? Object.assign({}, t, changed) : t); if (changed && !list.some(t => t.id === changed.id)) list.push(changed); A.W(B.set(Y() + '/finsum', summarize(list))); }
   const moTH = k => A.MONTHS_F[+k.slice(5) - 1] + ' ' + (+k.slice(0, 4) + 543);
 
   function txRow(t) {
-    return '<button class="txr" data-act="txOpen" data-id="' + esc(t.id) + '"><span class="grow"><b>' + esc(t.title) + '</b><span class="muted">' + esc(KN[t.kind] + ' เลขที่ ' + t.no + ' · ' + A.dTH(t.date, 'short') + (t.fundType==='weekly_savings'?' · เงินเก็บแยกบัญชี':'') + (t.fundStatus? ' · '+({held:'แยกเก็บ',transferred:'โอนเข้าบัญชีชมรม',combined:'รวมเงินส่วนกลาง'})[t.fundStatus]:'') + (t.party ? ' · ' + t.party : '')) + '</span><span>' + chip(STT[t.status][0], STT[t.status][1]) + '</span></span>' +
+    return '<button class="txr" data-act="txOpen" data-id="' + esc(t.id) + '"><span class="grow"><b>' + esc(t.title) + '</b><span class="muted">' + esc(KN[t.kind] + ' เลขที่ ' + t.no + ' · ' + A.dTH(t.date, 'short') + (t.fundType==='weekly_savings'?' · เงินเก็บแยกบัญชี':'') + (t.fundStatus? ' · '+({held:'แยกเก็บ',transferred:'โอนเข้าบัญชีชมรม',combined:'รวมเงินส่วนกลาง',mixed:'แยกหลายช่องทาง'})[t.fundStatus]:'') + (t.party ? ' · ' + t.party : '')) + '</span><span>' + chip(STT[t.status][0], STT[t.status][1]) + '</span></span>' +
       '<span class="amt ' + (t.status === 'void' ? 'void' : t.kind) + '">' + (t.kind === 'in' ? '+ ' : '− ') + money(t.amount) + '</span></button>';
   }
   A.V.finance = function () {
+    if(seeAll()&&!migratedFinSummary&&(!A.D.finsum||A.D.finsum.schema!==2)){migratedFinSummary=true;A.W(B.set(Y()+'/finsum',summarize(txs())));}
     const s = sum(), mo = A.todayISO().slice(0, 7), m = s.months[mo] || { in: 0, out: 0 };
     let b = '<section class="card hero"><div class="hero-sub">ยอดเงินคงเหลือ · ปีการศึกษา ' + esc(A.year()) + '</div><div class="bal">' + money(s.bal) + '</div><div class="hero-sub">บาท · คำนวณจากรายการที่ครูอนุมัติแล้ว</div>' +
       '<div class="row" style="margin-top:12px;border-top:1px solid #5E3650;padding-top:10px"><div class="grow"><div class="hero-sub">รายรับเดือนนี้</div><b>+ ' + money(m.in) + '</b></div><div class="grow"><div class="hero-sub">รายจ่ายเดือนนี้</div><b>− ' + money(m.out) + '</b></div></div></section>';
-    if (seeAll()) { const w=savingsSummary(); b += '<section class="card"><div class="lb">เงินเก็บรายสัปดาห์ · แยกจากยอดเงินส่วนกลาง</div><div class="pj-k"><div><b>'+money(w.total)+'</b><span>ยอดเงินเก็บสะสม</span></div><div><b>'+money(w.held)+'</b><span>แยกเก็บไว้</span></div><div><b>'+money(w.transferred)+'</b><span>โอนเข้าบัญชีชมรม</span></div><div><b>'+money(w.combined)+'</b><span>รวมเงินส่วนกลาง</span></div></div><div class="muted">'+w.items+' ใบสรุปรายสัปดาห์ · ไม่นำยอดนี้ไปรวมคำนวณยอดเงินคงเหลือส่วนกลางของชมรม</div></section>'; }
+    if (seeAll()) { const w=savingsSummary(); b += '<section class="card"><div class="lb">เงินเก็บรายสัปดาห์ · แยกจากยอดเงินส่วนกลาง</div><div class="pj-k"><div><b>'+money(w.total)+'</b><span>ยอดเงินเก็บสะสม</span></div><div><b>'+money(w.held)+'</b><span>แยกเก็บไว้</span></div><div><b>'+money(w.transferred)+'</b><span>โอนเข้าบัญชีชมรม</span></div><div><b>'+money(w.combined)+'</b><span>รวมเงินส่วนกลาง</span></div><div><b>'+money(w.mixed)+'</b><span>จัดเก็บหลายช่องทาง</span></div></div><div class="muted">'+w.items+' ใบสรุปรายสัปดาห์ · ไม่นำยอดนี้ไปรวมคำนวณยอดเงินคงเหลือส่วนกลางของชมรม</div></section>'; }
     if (canMake()) b += '<div class="row wrap" style="margin-bottom:14px"><button class="btn gold" data-act="txNew" data-k="in">ออกใบรับเงิน</button><button class="btn" data-act="txNew" data-k="out">ออกใบเบิกเงิน</button>' + (seeAll() ? '<button class="btn ghost" data-act="finExport">' + ic('down', 18) + 'ส่งออกบัญชี</button>' : '') + '</div>';
     if (A.teacher() && pend().length) b += '<section class="card"><div class="lb">รอครูอนุมัติ (' + pend().length + ')</div>' + pend().map(txRow).join('') + '</section>';
     const ks = Object.keys(s.months).sort().reverse();
