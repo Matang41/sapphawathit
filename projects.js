@@ -339,7 +339,7 @@
       try {
         const y='y/'+A.year(), id='wk'+p.id+'_'+d.week.replace(/-/g,''), old=await B.get(y+'/ledger/'+id);
         let rec=old;
-        if(!rec){ const no=await B.tx(y+'/counters/in',c=>(c||0)+1); rec={kind:'in',no:'ร.'+String(no).padStart(3,'0')+'/'+A.year(),date:A.todayISO(),amount:Math.round(wt.amount*100)/100,party:'สมาชิกชมรม '+Object.keys(wt.people).length+' คน',title:'เงินเก็บรายสัปดาห์ '+p.name+' · สัปดาห์เริ่ม '+A.dTH(d.week,'short'),cat:'กิจกรรม / โครงการ',at:Date.now(),by:A.by(),status:'approved',approvedBy:A.myName(),approvedAt:Date.now(),note:'สรุปยอดรับเงินจริงจากระบบโครงการ '+p.id+' ประจำสัปดาห์ '+d.week}; await B.direct('set',y+'/ledger/'+id,rec); }
+        if(!rec){ const no=await B.tx(y+'/counters/in',c=>(c||0)+1); rec={kind:'in',no:'ร.'+String(no).padStart(3,'0')+'/'+A.year(),date:(p.weeklyEnd&&p.weeklyEnd<addDays(d.week,6)?p.weeklyEnd:addDays(d.week,6)),amount:Math.round(wt.amount*100)/100,party:'สมาชิกชมรม '+Object.keys(wt.people).length+' คน',title:'เงินเก็บรายสัปดาห์ '+p.name+' · สัปดาห์เริ่ม '+A.dTH(d.week,'short'),cat:'กิจกรรม / โครงการ',at:Date.now(),by:A.by(),status:'approved',approvedBy:A.myName(),approvedAt:Date.now(),note:'สรุปยอดรับเงินจริงจากระบบโครงการ '+p.id+' ประจำสัปดาห์ '+d.week}; await B.direct('set',y+'/ledger/'+id,rec); }
         await B.direct('set',CP()+'proj/'+p.id+'/weeklyLedger/'+d.week,{ledgerId:id,ledgerNo:rec.no,amount:rec.amount,postedAt:Date.now()});
         if(A.finPublish) A.finPublish(Object.assign({id},rec)); A.log('proj.weekLedger', '', p.name+' '+d.week+' '+money(rec.amount)); toast('ลงบัญชีรายสัปดาห์แล้ว · '+rec.no); A.rerender();
       } catch(er){ toast('ลงบัญชีไม่สำเร็จ: '+A.errTH(er),5000); }
