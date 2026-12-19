@@ -297,15 +297,20 @@
       const p = pj(d.p); if (!p || !T()) return; const s = data(p);
       if (A.STATUS.online === false) return toast('ต้องออนไลน์จึงจะปิดโครงการได้', 4000);
       const ppl = people(p, s), all = ppl.map(x => calc(p, s, x.pk)), tot = Math.round(all.reduce((a, c) => a + c.paid, 0) * 100) / 100, pend = all.reduce((a, c) => a + c.pend, 0), n = all.filter(c => c.paid > 0).length;
-      if (!await M.confirmBox('ปิดโครงการ', 'ยอดรับเงินที่ตรวจแล้ว <b>' + money(tot) + ' บาท</b> จาก ' + n + ' คน' + (pend ? '<br><b>ยังมีสลิปรอตรวจ ' + money(pend) + ' บาท ซึ่งจะไม่นับรวม</b>' : '') + '<br>ระบบจะออกใบรับเงินรวม 1 ใบในบัญชีชมรม และปิดรับข้อมูล', 'ปิดและออกใบรับเงิน', true)) return;
+      const weekly = p.kind === 'weekly', wt = weekly ? weeklyTotals(p, s) : {}, weeks = Object.keys(wt).filter(k => wt[k].amount > 0), missing = weekly ? weeks.filter(k => !(p.weeklyLedger || {})[k]?.ledgerId) : [];
+      if (weekly && missing.length) return toast('ยังปิดไม่ได้ กรุณาลงบัญชีรายสัปดาห์ที่ยังค้าง ' + missing.length + ' สัปดาห์ก่อน เพื่อไม่ให้ยอดตกหล่นหรือบันทึกซ้ำ', 5000);
+      const prompt = weekly
+        ? 'ยอดรับเงินที่ตรวจแล้ว <b>' + money(tot) + ' บาท</b> ถูกแยกลงบัญชีรายสัปดาห์ครบ ' + weeks.length + ' สัปดาห์แล้ว' + (pend ? '<br><b>ยังมีสลิปรอตรวจ ' + money(pend) + ' บาท ซึ่งจะไม่นับรวม</b>' : '') + '<br>ระบบจะปิดรับข้อมูลโดยไม่ออกใบรับเงินรวมซ้ำ'
+        : 'ยอดรับเงินที่ตรวจแล้ว <b>' + money(tot) + ' บาท</b> จาก ' + n + ' คน' + (pend ? '<br><b>ยังมีสลิปรอตรวจ ' + money(pend) + ' บาท ซึ่งจะไม่นับรวม</b>' : '') + '<br>ระบบจะออกใบรับเงินรวม 1 ใบในบัญชีชมรม และปิดรับข้อมูล';
+      if (!await M.confirmBox('ปิดโครงการ', prompt, 'ปิดโครงการ', true)) return;
       try {
         const ch = { status: 'closed', closedAt: Date.now(), total: tot };
-        if (tot > 0) {
+        if (!weekly && tot > 0) {
           const y = 'y/' + A.year(), no = await B.tx(y + '/counters/in', c => (c || 0) + 1), id = B.uid();
           const rec = { kind: 'in', no: 'ร.' + String(no).padStart(3, '0') + '/' + A.year(), date: A.todayISO(), amount: tot, party: 'สมาชิกและผู้ร่วมโครงการ ' + n + ' คน', title: 'เงินโครงการ ' + p.name, cat: 'กิจกรรม / โครงการ', at: Date.now(), by: A.by(), status: 'approved', approvedBy: A.myName(), approvedAt: Date.now(), note: 'สรุปจากระบบโครงการ ' + p.id };
           await B.direct('set', y + '/ledger/' + id, rec); if (A.finPublish) A.finPublish(Object.assign({ id }, rec)); Object.assign(ch, { ledgerId: id, ledgerNo: rec.no, ledgerYear: A.year() });
         }
-        await B.direct('update', CP() + 'proj/' + p.id, ch); A.log('proj.close', '', p.name + ' ' + money(tot)); toast(ch.ledgerNo ? 'ปิดโครงการแล้ว · ออกใบรับเงิน ' + ch.ledgerNo : 'ปิดโครงการแล้ว', 5000);
+        await B.direct('update', CP() + 'proj/' + p.id, ch); A.log('proj.close', '', p.name + ' ' + money(tot)); toast(weekly ? 'ปิดโครงการแล้ว · ใช้ใบรับเงินรายสัปดาห์เดิม' : ch.ledgerNo ? 'ปิดโครงการแล้ว · ออกใบรับเงิน ' + ch.ledgerNo : 'ปิดโครงการแล้ว', 5000);
       } catch (er) { toast('ปิดไม่สำเร็จ: ' + A.errTH(er), 5000); }
     }
   });
