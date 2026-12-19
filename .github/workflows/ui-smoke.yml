@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - ui-refresh-2026
+      - main
 
 permissions:
   contents: read
