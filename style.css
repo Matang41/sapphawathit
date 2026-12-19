@@ -769,7 +769,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   background:
     radial-gradient(circle at 87% 9%, rgba(231, 198, 106, .23), transparent 10rem),
     radial-gradient(circle at 4% 110%, rgba(154, 98, 72, .22), transparent 13rem),
-    linear-gradient(116deg, #250B2E 0%, #432044 52%, #694765 100%);
+    linear-gradient(116deg, var(--deep) 0%, var(--plum) 52%, var(--plum) 100%);
   box-shadow: 0 14px 34px rgba(37, 11, 46, .18);
 }
 .home-hero::before {
@@ -903,7 +903,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .page[data-page="events"] .evc > .ic,
 .page[data-page="ev"] .evc > .ic { color: var(--gold-ink); }
-.page[data-page="events"] .cal-d i { background: var(--gold-d); color: #250B2E; font-weight: 700; }
+.page[data-page="events"] .cal-d i { background: var(--gold-d); color: var(--deep); font-weight: 700; }
 
 /* Finance: weekly-savings metrics become a readable compact dashboard. */
 .page[data-page="finance"] .pj-k {
