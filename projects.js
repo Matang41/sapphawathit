@@ -138,6 +138,7 @@
 
   function studentView(p, s) {
     const c = calc(p, s, me()), open = p.status === 'open';
+    if (p.kind === 'weekly') return weeklyStudentView(p,s);
     let b = '<section class="card hero"><div class="hero-sub">' + esc(p.name) + (p.deadline ? ' · ปิดรับ ' + esc(A.dTH(p.deadline, 'short')) : '') + '</div>';
     if (c.out) return b + '<div class="bal" style="font-size:1.4rem">' + esc(EX[c.r.ex.why]) + '</div><div class="hero-sub">' + esc(c.r.ex.note || 'ครูบันทึกไว้แล้ว') + '</div></section>';
     b += '<div class="bal">' + money(c.left) + '</div><div class="hero-sub">บาท ที่ต้องชำระเพิ่ม · ยอดทั้งหมด ' + money(c.due) + ' · จ่ายแล้ว ' + money(c.paid) + (c.pend ? ' · รอตรวจ ' + money(c.pend) : '') + '</div></section>';
@@ -159,6 +160,20 @@
     if (!c.r.ex && c.left > 0) b += '<div class="note">' + (c.r.plan ? 'แผนการชำระ: <b>' + esc(PLAN[c.r.plan.kind] || '') + '</b> ' + esc(c.r.plan.note || '') + '<br>' : '') + 'มีปัญหาเรื่องค่าใช้จ่าย แจ้งครูเป็นการส่วนตัวได้ที่ <a href="#/griev">ร้องทุกข์ (ครูเห็นคนเดียว)</a> ผ่อนชำระหรือขอความช่วยเหลือได้</div>';
     return b;
   }
+  function weeklyStudentView(p,s) {
+    const c=calc(p,s,me()), paused=weeklyPaused(p), active=weeklyPeriods(p);
+    let b='<section class="card hero pj-week-hero"><div class="hero-sub">เงินบำรุงชมรม · '+esc(p.name)+'</div><div class="bal">'+money(c.left)+'</div><div class="hero-sub">บาทที่ยังต้องชำระ</div><div class="pj-week-pills"><span>'+active.length+' รอบที่ต้องชำระ</span><span>'+money(c.paid)+' บาทที่จ่ายแล้ว</span></div></section>';
+    b+='<section class="card"><div class="lb">รอบเก็บเงินของฉัน</div><div class="pj-week-row"><span>อัตราเก็บ</span><b>'+money(p.weeklyAmount)+' บาท / สัปดาห์</b></div><div class="pj-week-row"><span>เริ่มเก็บ</span><b>'+esc(A.dTH(p.weeklyStart,'short'))+'</b></div><div class="pj-week-row"><span>รอบที่นับแล้ว</span><b>'+active.length+' สัปดาห์</b></div>';
+    if(paused)b+='<div class="note warn">ขณะนี้หยุดเก็บเงินชั่วคราว ระบบจะไม่นับรอบในช่วงที่หยุด</div>';
+    if(p.weeklyEnd)b+='<div class="muted">สิ้นสุดโครงการ '+esc(A.dTH(p.weeklyEnd,'short'))+'</div>';
+    b+='</section><section class="card"><div class="lb">ประวัติการชำระ</div>'+(c.ps.slice().reverse().map(payRow).join('')||'<div class="muted">ยังไม่มีรายการชำระเงิน</div>')+'</section>';
+    if(p.status==='open'&&!paused&&c.left>0&&!c.r.ex)b+='<button class="btn gold block pj-week-pay" data-act="pjPay" data-p="'+esc(p.id)+'" data-k="'+esc(me())+'">ชำระเงิน / แนบสลิป</button>';
+    else if(p.status!=='open')b+='<div class="note">โครงการปิดรับชำระแล้ว</div>';
+    else if(!paused&&c.left<=0)b+='<div class="note">ยอดชำระครบแล้ว ขอบคุณครับ!</div>';
+    if(c.pend)b+='<div class="muted" style="margin-top:8px">มีรายการ '+money(c.pend)+' บาทที่กำลังรอตรวจสอบ</div>';
+    return b;
+  }
+
   function payRow(x) {
     const S2 = { ok: ['รับเงินแล้ว', 'ok'], pending: ['รอตรวจ', 'gold'], void: ['ยกเลิก', 'line'] }[x.st] || ['-', ''];
     return '<div class="pj-pay"><div class="grow"><b>' + money(x.amt) + ' บาท</b> ' + chip(S2[0], S2[1]) + '<div class="muted">' + esc(M.thDate(x.at)) + ' · ' + esc(x.method || '') + ' · บันทึกโดย ' + esc((x.by || {}).name || '') + (x.vby ? ' · ตรวจโดย ' + esc(x.vby) : '') + (x.note ? ' · ' + esc(x.note) : '') + (x.st === 'void' ? ' · เหตุผล: ' + esc(x.voidWhy || '') : '') + '</div></div>' +
@@ -168,7 +183,7 @@
   function staffView(p, s) {
     const ppl = people(p, s), cs = {}; ppl.forEach(x => cs[x.pk] = calc(p, s, x.pk));
     const inn = ppl.filter(x => !cs[x.pk].out), open = p.status === 'open';
-    const tabs = [['sum', 'ภาพรวม'], ['ppl', 'รายชื่อ'], ['ord', p.kind === 'weekly' ? 'สรุปรายสัปดาห์' : 'สรุปสั่งร้าน']].concat(T() ? [['set', 'ตั้งค่า']] : [['me', 'ของฉัน']]);
+    const tabs = [['sum', 'ภาพรวม'], ['ppl', 'รายชื่อ'], ['ord', p.kind === 'weekly' ? 'รอบเก็บเงิน' : 'สรุปสั่งร้าน']].concat(T() ? [['set', 'ตั้งค่า']] : [['me', 'ของฉัน']]);
     if (!tabs.some(t => t[0] === P.tab)) P.tab = 'sum';
     let b = '<div class="tabs" role="tablist">' + tabs.map(t => '<button role="tab" aria-selected="' + (P.tab === t[0]) + '" class="' + (P.tab === t[0] ? 'on' : '') + '" data-act="pjTab" data-t="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>';
     if (!open) b += '<div class="note">โครงการปิดแล้ว' + (p.ledgerNo ? ' · ออกใบรับเงินรวมเลขที่ ' + esc(p.ledgerNo) + ' ในบัญชีชมรมแล้ว' : '') + '</div>';
@@ -176,19 +191,19 @@
       const sm = k => inn.reduce((a, x) => a + cs[x.pk][k], 0), full = inn.filter(x => cs[x.pk].due > 0 && cs[x.pk].left <= 0).length;
       const pendN = inn.reduce((a, x) => a + cs[x.pk].ps.filter(y => y.st === 'pending').length, 0), noConf = inn.filter(x => x.mem && !cs[x.pk].conf).length, noSize = items(p).some(i => i.sized) ? inn.filter(x => !cs[x.pk].r.size).length : 0;
       b += '<div class="pj-k"><div><b>' + inn.length + '</b><span>คนในโครงการ</span></div><div><b>' + full + '</b><span>จ่ายครบ</span></div><div><b>' + money(sm('paid')) + '</b><span>เก็บแล้ว (บาท)</span></div><div><b>' + money(sm('left')) + '</b><span>ค้างรวม (บาท)</span></div>' +
-        '<div><b>' + pendN + '</b><span>สลิปรอตรวจ</span></div><div><b>' + noConf + '</b><span>ยังไม่ยืนยันตัวเลือก</span></div>' + (items(p).some(i => i.sized) ? '<div><b>' + noSize + '</b><span>ยังไม่มีไซซ์</span></div>' : '') + '</div>';
+        '<div><b>' + pendN + '</b><span>สลิปรอตรวจ</span></div>' + (p.kind === 'weekly' ? '' : '<div><b>' + noConf + '</b><span>ยังไม่ยืนยันตัวเลือก</span></div>' + (items(p).some(i => i.sized) ? '<div><b>' + noSize + '</b><span>ยังไม่มีไซซ์</span></div>' : '')) + '</div>';
       b += '<section class="card"><div class="lb">' + (p.kind === 'weekly' ? 'อัตราเก็บเงิน' : 'ราคา') + '</div>' + (p.kind === 'weekly' ? '<div class="row"><span class="grow">ค่าบำรุงชมรมต่อสัปดาห์</span><b>' + money(p.weeklyAmount) + ' บาท</b></div><div class="muted">เริ่ม ' + esc(A.dTH(p.weeklyStart,'short')) + (p.weeklyEnd ? ' · สิ้นสุด ' + esc(A.dTH(p.weeklyEnd,'short')) : '') + '</div>' : items(p).map(i => '<div class="row"><span class="grow">' + esc(i.name) + (i.req ? '' : ' (ไม่บังคับ)') + '</span><b>' + money(i.price) + ' บาท</b></div>').join('')) +
         (sizes(p).some(z => +z.add) ? '<div class="muted">บวกเพิ่มตามไซซ์: ' + esc(sizes(p).filter(z => +z.add).map(z => z.s + ' +' + z.add).join(' · ')) + '</div>' : '') + (p.desc ? '<div class="muted" style="margin-top:6px">' + esc(p.desc) + '</div>' : '') + '</section>';
-      b += '<div class="row wrap" style="margin-bottom:14px">' + (T() && open ? '<button class="btn" data-act="pjRemind" data-p="' + esc(p.id) + '" data-w="conf">' + ic('bell', 18) + 'เตือนคนยังไม่ยืนยัน</button><button class="btn" data-act="pjRemind" data-p="' + esc(p.id) + '" data-w="pay">' + ic('bell', 18) + 'เตือนคนค้างจ่าย</button>' : '') +
+      b += '<div class="row wrap" style="margin-bottom:14px">' + (T() && open ? (p.kind === 'weekly' ? '<button class="btn" data-act="pjRemind" data-p="' + esc(p.id) + '" data-w="pay">' + ic('bell', 18) + 'เตือนคนค้างชำระ</button>' : '<button class="btn" data-act="pjRemind" data-p="' + esc(p.id) + '" data-w="conf">' + ic('bell', 18) + 'เตือนคนยังไม่ยืนยัน</button><button class="btn" data-act="pjRemind" data-p="' + esc(p.id) + '" data-w="pay">' + ic('bell', 18) + 'เตือนคนค้างจ่าย</button>') : '') +
         '<button class="btn ghost" data-act="pjExport" data-p="' + esc(p.id) + '" data-w="status">' + ic('down', 18) + 'ส่งออกสถานะการจ่าย</button>' + (T() && open ? '<button class="btn danger" data-act="pjClose" data-p="' + esc(p.id) + '">ปิดโครงการ</button>' : '') + '</div>';
     } else if (P.tab === 'ppl') {
-      const F = [['all', 'ทั้งหมด'], ['unpaid', 'ค้างจ่าย'], ['pend', 'รอตรวจ'], ['conf', 'ยังไม่ยืนยัน'], ['nosize', 'ไม่มีไซซ์'], ['ex', 'ยกเว้น']];
+      const F = p.kind === 'weekly' ? [['all','ทั้งหมด'],['unpaid','ค้างชำระ'],['pend','รอตรวจ'],['ex','ยกเว้น']] : [['all', 'ทั้งหมด'], ['unpaid', 'ค้างจ่าย'], ['pend', 'รอตรวจ'], ['conf', 'ยังไม่ยืนยัน'], ['nosize', 'ไม่มีไซซ์'], ['ex', 'ยกเว้น']];
       const ok = x => { const c = cs[x.pk]; switch (P.f) { case 'unpaid': return !c.r.ex && c.left > 0; case 'pend': return c.pend > 0; case 'conf': return x.mem && !c.out && !c.conf; case 'nosize': return !c.out && !c.r.size; case 'ex': return !!c.r.ex; default: return true; } };
       const q = P.q.trim(), l = ppl.filter(ok).filter(x => !q || (x.name + ' ' + x.pk + ' ' + x.sub).includes(q));
       b += '<div class="row wrap" style="margin-bottom:10px"><input class="in" style="flex:1 1 100%" id="pjq" placeholder="ค้นหาชื่อ / เลขประจำตัว" value="' + esc(P.q) + '"><select class="in" data-pjf style="max-width:180px">' + opt(F, P.f) + '</select>' + (open && staff(p) ? '<button class="btn" data-act="pjAddX" data-p="' + esc(p.id) + '">' + ic('plus', 18) + 'เพิ่มคนนอก</button>' : '') + '</div>';
       b += '<section class="card" id="pjlist">' + (l.map(x => { const c = cs[x.pk]; return '<button class="txr" data-act="pjPerson" data-p="' + esc(p.id) + '" data-k="' + esc(x.pk) + '"><span class="grow"><b>' + esc(x.name) + '</b><span class="muted">' + esc(x.sub) + (c.r.size ? ' · ไซซ์ ' + c.r.size : '') + (x.mem && !c.out ? (c.conf ? ' · ยืนยันแล้ว' : ' · ยังไม่ยืนยัน') : '') + '</span><span>' + chip(c.stt[0], c.stt[1]) + (c.r.plan ? ' ' + chip(PLAN[c.r.plan.kind], 'plum') : '') + '</span></span><span style="white-space:nowrap;font-weight:600;font-size:.9rem;color:var(--plum)">' + money(c.paid) + '<br><span class="muted" style="font-weight:400">จาก ' + money(c.due) + '</span></span></button>'; }).join('') || '<div class="empty">ไม่พบรายชื่อ</div>') + '</section>';
     } else if (P.tab === 'ord') {
-      if (p.kind === 'weekly') { const wt=weeklyTotals(p,s); const ks=Object.keys(wt).sort().reverse(); b += '<section class="card"><div class="lb">ยอดรับเงินจริงแยกตามสัปดาห์</div>' + (ks.map(k=>'<div class="row"><span class="grow">สัปดาห์เริ่ม '+esc(A.dTH(k,'short'))+' · '+wt[k].count+' รายการ</span><b>'+money(wt[k].amount)+' บาท</b>'+(p.weeklyLedger&&p.weeklyLedger[k]&&p.weeklyLedger[k].ledgerNo?'<span class="chip">ลงบัญชีแล้ว '+esc(p.weeklyLedger[k].ledgerNo)+'</span>':'<button class="btn gold sm" data-act="pjWeekLedger" data-p="'+esc(p.id)+'" data-week="'+esc(k)+'">ลงบัญชีสัปดาห์นี้</button>')+'</div>').join('') || '<div class="muted">ยังไม่มีรายการรับเงินที่ยืนยันแล้ว</div>') + '<div class="muted" style="margin-top:8px">ยอดนี้นับเฉพาะรายการที่ยืนยันรับเงินแล้ว</div></section>'; } else { const o = order(p, s, inn);
+      if (p.kind === 'weekly') { const wt=weeklyTotals(p,s), ks=weeklyPeriods(p).slice().reverse(); b += '<section class="card"><div class="lb">รอบเก็บเงินและยอดรับจริง</div>' + (ks.map(k=>{const v=wt[k]||{amount:0,count:0,people:{}}, posted=p.weeklyLedger&&p.weeklyLedger[k];return '<div class="pj-week-ledger"><div class="grow"><b>สัปดาห์เริ่ม '+esc(A.dTH(k,'short'))+'</b><div class="muted">'+(v.count||0)+' รายการ · '+Object.keys(v.people||{}).length+' คน</div></div><div class="pj-week-amount"><b>'+money(v.amount||0)+' บาท</b>'+(posted?'<span class="chip">ลงบัญชีแล้ว '+esc(posted.ledgerNo||'')+'</span>':v.amount>0?'<button class="btn gold sm" data-act="pjWeekLedger" data-p="'+esc(p.id)+'" data-week="'+esc(k)+'">ส่งเข้าการเงิน</button>':'<span class="muted">ยังไม่มีรับเงิน</span>')+'</div></div>';}).join('')||'<div class="muted">ยังไม่มีรอบเก็บเงิน</div>')+'<div class="note">ยอดรับเงินจริงจะนับเฉพาะรายการที่ครูหรือเหรัญญิกยืนยันแล้ว · หนึ่งรอบสร้างใบรับเงินได้หนึ่งใบ</div></section>'; } else { const o = order(p, s, inn);
       b += '<section class="card"><div class="lb">จำนวนที่ต้องสั่ง</div><div class="tw"><table class="tb"><thead><tr><th>รายการ</th><th>แยกตาม</th><th>จำนวน</th></tr></thead><tbody>' + o.rows.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td><td><b>' + r[2] + '</b></td></tr>').join('') + '</tbody></table></div>' +
         (o.miss ? '<div class="note warn">ยังไม่มีไซซ์ ' + o.miss + ' คน (นับเป็น “ไม่ระบุ”)</div>' : '') + '</section>';
       if (o.names.length) b += '<section class="card"><div class="lb">ข้อความที่ต้องปัก/สกรีน (' + o.names.length + ')</div><div class="muted">' + o.names.map(n => esc(n[1]) + ' — ' + esc(n[2])).join('<br>') + '</div></section>';
