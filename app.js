@@ -254,7 +254,7 @@
         (insts(m).length ? insts(m).map(i => skillLine(ME.sid, i, false)).join('') : '<div class="muted">ยังไม่ได้ระบุเครื่องดนตรี — แจ้งเลขานุการหรือครู</div>') + '</section>';
     } else {
       b += '<section class="card hero home-hero"><div class="home-hero-top"><div><div class="home-kicker">THAI MUSIC CLUB · CLUB MANAGEMENT</div><div class="home-caption">พื้นที่ดูแล พัฒนา และสืบสานดนตรีไทย</div></div><span class="home-mark">' + brand() + '</span></div>' +
-        '<div class="row home-profile"><div class="home-crest">' + brand() + '</div><div class="grow"><div class="home-welcome">ยินดีต้อนรับคุณครู</div><div class="hero-name">' + esc(C.club.name) + '</div><div class="hero-sub">' + esc(C.club.full) + '</div></div></div>' +
+        '<div class="row home-profile"><span class="home-music-icon">' + ic('band', 34) + '</span><div class="grow"><div class="home-welcome">ยินดีต้อนรับคุณครู</div><div class="hero-name">' + esc(C.club.name) + '</div><div class="hero-sub">' + esc(C.club.full) + '</div></div></div>' +
         '<div class="home-hero-foot"><span class="home-motto">สืบสาน · สร้างสรรค์ · สู่อนาคต</span><span class="home-year">ปีการศึกษา ' + esc(year()) + '</span></div></section>';
     }
     b += '<div class="tiles">' +
