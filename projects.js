@@ -280,7 +280,6 @@
     const fd = rows('fd').filter(r => r.label).map(r => { const o = { id: r.id || 'f' + B.uid().slice(-6), label: r.label, type: r.type, who: r.who }; if (r.type === 'choice') o.opts = r.opts.split(',').map(x => x.trim()).filter(Boolean); return o; });
     if (fd.some(x => x.type === 'choice' && !(x.opts || []).length)) return err('ช่องแบบตัวเลือกต้องใส่ตัวเลือกคั่นด้วย ,');
     const staffM = {}; f.querySelectorAll('[data-st]').forEach(c => { if (c.checked) { staffM[c.dataset.s] = staffM[c.dataset.s] || {}; staffM[c.dataset.s][c.dataset.st] = true; } });
-    const fv = n => f.elements[n].value.trim();
     const ch = { name: fv('name'), desc: fv('desc'), deadline: fv('deadline'), kind: fv('kind') || 'standard', weeklyAmount: num(fv('weeklyAmount')), weeklyStart: fv('weeklyStart'), weeklyEnd: fv('weeklyEnd'), unit: fv('unit'), ease: num(fv('ease')), selfMeasure: f.elements.selfMeasure.checked, status: fv('status'), items: it, sizes: sz, fields: fd, staff: staffM };
     if (!ch.name) return err('ใส่ชื่อโครงการ'); if (ch.kind === 'weekly' && (!(ch.weeklyAmount > 0) || !ch.weeklyStart || (ch.weeklyEnd && ch.weeklyEnd < ch.weeklyStart))) return err('กำหนดจำนวนเงินรายสัปดาห์และช่วงวันที่ให้ถูกต้อง');
     A.W(B.update(CP() + 'proj/' + p.id, ch)); A.log('proj.set', '', ch.name); toast('บันทึกการตั้งค่าแล้ว');
