@@ -171,7 +171,7 @@
       b += '<div class="row wrap" style="margin-bottom:10px"><input class="in" style="flex:1 1 100%" id="pjq" placeholder="ค้นหาชื่อ / เลขประจำตัว" value="' + esc(P.q) + '"><select class="in" data-pjf style="max-width:180px">' + opt(F, P.f) + '</select>' + (open && staff(p) ? '<button class="btn" data-act="pjAddX" data-p="' + esc(p.id) + '">' + ic('plus', 18) + 'เพิ่มคนนอก</button>' : '') + '</div>';
       b += '<section class="card" id="pjlist">' + (l.map(x => { const c = cs[x.pk]; return '<button class="txr" data-act="pjPerson" data-p="' + esc(p.id) + '" data-k="' + esc(x.pk) + '"><span class="grow"><b>' + esc(x.name) + '</b><span class="muted">' + esc(x.sub) + (c.r.size ? ' · ไซซ์ ' + c.r.size : '') + (x.mem && !c.out ? (c.conf ? ' · ยืนยันแล้ว' : ' · ยังไม่ยืนยัน') : '') + '</span><span>' + chip(c.stt[0], c.stt[1]) + (c.r.plan ? ' ' + chip(PLAN[c.r.plan.kind], 'plum') : '') + '</span></span><span style="white-space:nowrap;font-weight:600;font-size:.9rem;color:var(--plum)">' + money(c.paid) + '<br><span class="muted" style="font-weight:400">จาก ' + money(c.due) + '</span></span></button>'; }).join('') || '<div class="empty">ไม่พบรายชื่อ</div>') + '</section>';
     } else if (P.tab === 'ord') {
-      if (p.kind === 'weekly') { const wt=weeklyTotals(p,s); const ks=Object.keys(wt).sort().reverse(); b += '<section class="card"><div class="lb">ยอดรับเงินจริงแยกตามสัปดาห์</div>' + (ks.map(k=>'<div class="row"><span class="grow">สัปดาห์เริ่ม '+esc(A.dTH(k,'short'))+' · '+wt[k].count+' รายการ</span><b>'+money(wt[k].amount)+' บาท</b></div>').join('') || '<div class="muted">ยังไม่มีรายการรับเงินที่ยืนยันแล้ว</div>') + '<div class="muted" style="margin-top:8px">ยอดนี้นับเฉพาะรายการที่ยืนยันรับเงินแล้ว</div></section>'; } else { const o = order(p, s, inn);
+      if (p.kind === 'weekly') { const wt=weeklyTotals(p,s); const ks=Object.keys(wt).sort().reverse(); b += '<section class="card"><div class="lb">ยอดรับเงินจริงแยกตามสัปดาห์</div>' + (ks.map(k=>'<div class="row"><span class="grow">สัปดาห์เริ่ม '+esc(A.dTH(k,'short'))+' · '+wt[k].count+' รายการ</span><b>'+money(wt[k].amount)+' บาท</b>'+(p.weeklyLedger&&p.weeklyLedger[k]&&p.weeklyLedger[k].ledgerNo?'<span class="chip">ลงบัญชีแล้ว '+esc(p.weeklyLedger[k].ledgerNo)+'</span>':'<button class="btn gold sm" data-act="pjWeekLedger" data-p="'+esc(p.id)+'" data-week="'+esc(k)+'">ลงบัญชีสัปดาห์นี้</button>')+'</div>').join('') || '<div class="muted">ยังไม่มีรายการรับเงินที่ยืนยันแล้ว</div>') + '<div class="muted" style="margin-top:8px">ยอดนี้นับเฉพาะรายการที่ยืนยันรับเงินแล้ว</div></section>'; } else { const o = order(p, s, inn);
       b += '<section class="card"><div class="lb">จำนวนที่ต้องสั่ง</div><div class="tw"><table class="tb"><thead><tr><th>รายการ</th><th>แยกตาม</th><th>จำนวน</th></tr></thead><tbody>' + o.rows.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td><td><b>' + r[2] + '</b></td></tr>').join('') + '</tbody></table></div>' +
         (o.miss ? '<div class="note warn">ยังไม่มีไซซ์ ' + o.miss + ' คน (นับเป็น “ไม่ระบุ”)</div>' : '') + '</section>';
       if (o.names.length) b += '<section class="card"><div class="lb">ข้อความที่ต้องปัก/สกรีน (' + o.names.length + ')</div><div class="muted">' + o.names.map(n => esc(n[1]) + ' — ' + esc(n[2])).join('<br>') + '</div></section>';
@@ -279,6 +279,20 @@
       A.log('proj.remind', '', p.name + ' ' + d.w + ' ' + to.length); toast('ส่งเข้าคิวแล้ว ' + to.length + ' คน');
     },
     pjExport: d => exportX(d.p, d.w),
+    pjWeekLedger: async d => {
+      const p=pj(d.p); if(!p||!T()||p.kind!=='weekly') return;
+      if(A.STATUS.online===false) return toast('ต้องออนไลน์จึงจะลงบัญชีได้',4000);
+      const s=data(p), wt=weeklyTotals(p,s)[d.week]; if(!wt||!(wt.amount>0)) return toast('สัปดาห์นี้ยังไม่มียอดรับเงินที่ยืนยันแล้ว');
+      const saved=(p.weeklyLedger||{})[d.week]; if(saved&&saved.ledgerId) return toast('สัปดาห์นี้ลงบัญชีแล้ว '+(saved.ledgerNo||''));
+      if(!await M.confirmBox('ลงบัญชีรายรับประจำสัปดาห์','ยอดรับที่ยืนยันแล้ว <b>'+money(wt.amount)+' บาท</b> จาก '+Object.keys(wt.people).length+' คน จะถูกบันทึกเป็นใบรับเงินหนึ่งใบ','ลงบัญชี',true)) return;
+      try {
+        const y='y/'+A.year(), id='wk'+p.id+'_'+d.week.replace(/-/g,''), old=await B.get(y+'/ledger/'+id);
+        let rec=old;
+        if(!rec){ const no=await B.tx(y+'/counters/in',c=>(c||0)+1); rec={kind:'in',no:'ร.'+String(no).padStart(3,'0')+'/'+A.year(),date:A.todayISO(),amount:Math.round(wt.amount*100)/100,party:'สมาชิกชมรม '+Object.keys(wt.people).length+' คน',title:'เงินเก็บรายสัปดาห์ '+p.name+' · สัปดาห์เริ่ม '+A.dTH(d.week,'short'),cat:'กิจกรรม / โครงการ',at:Date.now(),by:A.by(),status:'approved',approvedBy:A.myName(),approvedAt:Date.now(),note:'สรุปยอดรับเงินจริงจากระบบโครงการ '+p.id+' ประจำสัปดาห์ '+d.week}; await B.direct('set',y+'/ledger/'+id,rec); }
+        await B.direct('set',CP()+'proj/'+p.id+'/weeklyLedger/'+d.week,{ledgerId:id,ledgerNo:rec.no,amount:rec.amount,postedAt:Date.now()});
+        if(A.finPublish) A.finPublish(Object.assign({id},rec)); A.log('proj.weekLedger', '', p.name+' '+d.week+' '+money(rec.amount)); toast('ลงบัญชีรายสัปดาห์แล้ว · '+rec.no); A.rerender();
+      } catch(er){ toast('ลงบัญชีไม่สำเร็จ: '+A.errTH(er),5000); }
+    },
     pjClose: async d => {
       const p = pj(d.p); if (!p || !T()) return; const s = data(p);
       if (A.STATUS.online === false) return toast('ต้องออนไลน์จึงจะปิดโครงการได้', 4000);
