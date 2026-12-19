@@ -31,6 +31,7 @@ try {
       });
       const page = await context.newPage();
       const pageErrors = [];
+      const stem = device.name + '-' + role.name;
       page.on('pageerror', error => pageErrors.push(error.message));
 
       try {
@@ -67,7 +68,6 @@ try {
           throw new Error('Mobile/tablet bottom navigation is hidden');
         }
 
-        const stem = device.name + '-' + role.name;
         await page.screenshot({ path: path.join(outDir, stem + '-home.png'), fullPage: true });
 
         for (const route of role.routes) {
