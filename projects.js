@@ -42,7 +42,7 @@
     let left=amount,alloc={}; weeklyPeriods(p).forEach(k=>{const due=Math.max(0,(+p.weeklyAmount||0)-(paid[k]||0)),take=Math.min(left,due);if(take>0){alloc[k]=Math.round(take*100)/100;left=Math.round((left-take)*100)/100;}}); return {alloc,left};
   }
   function weeklyStatusForPerson(p,s,pk) {
-    return weeklyPeriods(p).map((k,i)=>{let paid=0,pending=0;pays(s,pk).filter(x=>x.st!=='void').forEach(x=>{const n=+(x.alloc||{})[k]||0;if(x.st==='ok')paid+=n;else if(x.st==='pending')pending+=n;});const due=+p.weeklyAmount||0;return {key:k,no:i+1,paid,pending,due,left:Math.max(0,due-paid-pending),state:paid>=due?'paid':paid+pending>=due?'pending':paid>0||pending>0?'partial':'unpaid'};});
+    return weeklyPeriods(p).map((k,i)=>{let paid=0,pending=0;pays(s,pk).filter(x=>x.st!=='void').forEach(x=>{const n=x.alloc?((+x.alloc[k])||0):(x.weekKey===k?(+x.amt||0):0);if(x.st==='ok')paid+=n;else if(x.st==='pending')pending+=n;});const due=+p.weeklyAmount||0;return {key:k,no:i+1,paid,pending,due,left:Math.max(0,due-paid-pending),state:paid>=due?'paid':paid+pending>=due?'pending':paid>0||pending>0?'partial':'unpaid'};});
   }
   function weeklyTotals(p,s) {
     const out={};
