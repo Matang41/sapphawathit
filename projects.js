@@ -31,7 +31,7 @@
     let monday=weekKey(dateMs(start)), out=[]; const pauses=Array.isArray(p.pauseRanges)?p.pauseRanges:[];
     for(let guard=0;monday<=weekKey(dateMs(end))&&guard<600;guard++,monday=addDays(monday,7)){
       if(addDays(monday,6)<start||monday>end) continue;
-      if(pauses.some(r=>r&&r.from&&r.to&&monday>=r.from&&monday<=r.to)) continue;
+      if(pauses.some(r=>r&&r.from&&monday>=r.from&&(!r.to||monday<=r.to))) continue;
       out.push(monday);
     } return out;
   }
