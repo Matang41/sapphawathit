@@ -1073,7 +1073,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .topbar h1 { color: #FFFFFF; }
 }
 @media (min-width: 900px) {
-  .topbar h1 { color: var(--deep); }
+  /* Desktop topbar keeps the plum gradient, so its page title must stay white. */
+  .topbar .topbar-title h1 { color: #FFFFFF; }
 }
 @media (max-width: 599px) {
   .page h1 { font-size: 1.35rem; }
