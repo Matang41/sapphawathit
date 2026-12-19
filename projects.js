@@ -23,8 +23,25 @@
   const T = () => A.teacher(), me = () => A.sid();
   const isoDate = ts => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
   const weekKey = ts => { const d = new Date(ts), day = (d.getDay()+6)%7; d.setDate(d.getDate()-day); d.setHours(0,0,0,0); return isoDate(d.getTime()); };
-  function weeklyDue(p) { const start = Date.parse((p.weeklyStart || A.todayISO()) + 'T00:00:00'); if (!Number.isFinite(start)) return 0; const now = new Date(); now.setHours(0,0,0,0); let end = now.getTime(); if (p.weeklyEnd) end = Math.min(end, Date.parse(p.weeklyEnd + 'T00:00:00')); if (end < start) return 0; return (Math.floor((end-start)/604800000)+1) * (+p.weeklyAmount || 0); }
-  function weeklyTotals(p,s) { const out={}; Object.keys(s.pay||{}).forEach(pk=>pays(s,pk).filter(x=>x.st==='ok').forEach(x=>{const k=x.weekKey||weekKey(x.at||Date.now());out[k]=out[k]||{amount:0,count:0,people:{}};out[k].amount+=+x.amt||0;out[k].count++;out[k].people[pk]=1;})); return out; }
+  const dateMs = iso => { const a=String(iso||'').split('-').map(Number); return a.length===3 ? new Date(a[0],a[1]-1,a[2]).getTime() : NaN; };
+  const addDays = (iso,n) => { const d=new Date(dateMs(iso)); d.setDate(d.getDate()+n); return isoDate(d.getTime()); };
+  function weeklyPeriods(p, through) {
+    const start=p.weeklyStart||A.todayISO(), today=through||A.todayISO(), end=p.weeklyEnd&&p.weeklyEnd<today?p.weeklyEnd:today;
+    if(!Number.isFinite(dateMs(start))||end<start) return [];
+    let monday=weekKey(dateMs(start)), out=[]; const pauses=Array.isArray(p.pauseRanges)?p.pauseRanges:[];
+    for(let guard=0;monday<=weekKey(dateMs(end))&&guard<600;guard++,monday=addDays(monday,7)){
+      if(addDays(monday,6)<start||monday>end) continue;
+      if(pauses.some(r=>r&&r.from&&r.to&&monday>=r.from&&monday<=r.to)) continue;
+      out.push(monday);
+    } return out;
+  }
+  function weeklyPaused(p) { const today=A.todayISO(), ranges=Array.isArray(p.pauseRanges)?p.pauseRanges:[]; return !!p.collectionPaused || ranges.some(r=>r&&r.from&&!r.to&&today>=r.from || r&&r.from&&r.to&&today>=r.from&&today<=r.to); }
+  function weeklyDue(p) { return weeklyPeriods(p).length*(+p.weeklyAmount||0); }
+  function weekAllocForPayment(p,s,pk,amount) {
+    const paid={}; pays(s,pk).filter(x=>x.st!=='void').forEach(x=>{ if(x.alloc) Object.keys(x.alloc).forEach(k=>paid[k]=(paid[k]||0)+(+x.alloc[k]||0)); else if(x.weekKey) paid[x.weekKey]=(paid[x.weekKey]||0)+(+x.amt||0); });
+    let left=amount,alloc={}; weeklyPeriods(p).forEach(k=>{const due=Math.max(0,(+p.weeklyAmount||0)-(paid[k]||0)),take=Math.min(left,due);if(take>0){alloc[k]=Math.round(take*100)/100;left=Math.round((left-take)*100)/100;}}); return {alloc,left};
+  }
+  function weeklyTotals(p,s) { const out={}; Object.keys(s.pay||{}).forEach(pk=>pays(s,pk).filter(x=>x.st==='ok').forEach(x=>{ const alloc=x.alloc||{[x.weekKey||weekKey(x.at||Date.now())]:+x.amt||0}; Object.keys(alloc).forEach(k=>{const amount=+alloc[k]||0;if(!amount)return;out[k]=out[k]||{amount:0,count:0,people:{}};out[k].amount+=amount;out[k].count++;out[k].people[pk]=1;}); })); return out; }
   const cid = () => M.C.club.id;
   /* proj* ไม่อยู่ใน CLUB_ROOTS ของ backend จึงต้องใช้เส้นทางเต็มของชมรม (ขึ้นต้นด้วย /) */
   const CP = () => '/c/' + cid() + '/';
