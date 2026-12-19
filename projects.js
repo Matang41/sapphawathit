@@ -41,7 +41,16 @@
     const paid={}; pays(s,pk).filter(x=>x.st!=='void').forEach(x=>{ if(x.alloc) Object.keys(x.alloc).forEach(k=>paid[k]=(paid[k]||0)+(+x.alloc[k]||0)); else if(x.weekKey) paid[x.weekKey]=(paid[x.weekKey]||0)+(+x.amt||0); });
     let left=amount,alloc={}; weeklyPeriods(p).forEach(k=>{const due=Math.max(0,(+p.weeklyAmount||0)-(paid[k]||0)),take=Math.min(left,due);if(take>0){alloc[k]=Math.round(take*100)/100;left=Math.round((left-take)*100)/100;}}); return {alloc,left};
   }
-  function weeklyTotals(p,s) { const out={}; Object.keys(s.pay||{}).forEach(pk=>pays(s,pk).filter(x=>x.st==='ok').forEach(x=>{ const alloc=x.alloc||{[x.weekKey||weekKey(x.at||Date.now())]:+x.amt||0}; Object.keys(alloc).forEach(k=>{const amount=+alloc[k]||0;if(!amount)return;out[k]=out[k]||{amount:0,count:0,people:{}};out[k].amount+=amount;out[k].count++;out[k].people[pk]=1;}); })); return out; }
+  function weeklyTotals(p,s) {
+    const out={};
+    Object.keys(s.pay||{}).forEach(pk=>pays(s,pk).filter(x=>x.st==='ok').forEach(x=>{
+      /* บัญชีรายรับจัดตามสัปดาห์ที่ได้รับเงินจริง ไม่ใช่สัปดาห์ที่นำไปหักยอดค้าง */
+      const k=x.weekKey||weekKey(x.at||Date.now());
+      out[k]=out[k]||{amount:0,count:0,people:{}};
+      out[k].amount+=+x.amt||0; out[k].count++; out[k].people[pk]=1;
+    }));
+    return out;
+  }
   const cid = () => M.C.club.id;
   /* proj* ไม่อยู่ใน CLUB_ROOTS ของ backend จึงต้องใช้เส้นทางเต็มของชมรม (ขึ้นต้นด้วย /) */
   const CP = () => '/c/' + cid() + '/';
