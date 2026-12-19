@@ -63,9 +63,9 @@
     return items(p).map(it => { const q = qtyOf(it, r), unit = (+it.price || 0) + (it.sized ? sizeAdd(p, r.size) : 0); return { it, q, unit, sum: q * unit }; }).filter(l => l.q > 0);
   }
   function calc(p, s, pk) {
-    const r = (s.pp || {})[pk] || {}, ls = lines(p, r), gross = ls.reduce((a, l) => a + l.sum, 0), due = r.ex ? 0 : gross;
+    const r = (s.pp || {})[pk] || {}, ls = lines(p, r), gross = ls.reduce((a, l) => a + l.sum, 0); let due = r.ex ? 0 : gross;
     const ps = pays(s, pk), paid = ps.filter(x => x.st === 'ok').reduce((a, x) => a + (+x.amt || 0), 0), pend = ps.filter(x => x.st === 'pending').reduce((a, x) => a + (+x.amt || 0), 0);
-    if (p.kind === 'weekly') due = weeklyDue(p);
+    if (p.kind === 'weekly' && !r.ex) due = weeklyDue(p);
     const left = Math.max(0, Math.round((due - paid) * 100) / 100), conf = !!r.self, out = !!(r.ex && r.ex.why !== 'help');
     const stt = out ? ['ยกเว้น · ' + EX[r.ex.why], 'line'] : r.ex ? ['ครูช่วยออก', 'blue'] : due > 0 && paid >= due ? ['จ่ายครบ', 'ok'] : pend > 0 ? ['รอตรวจสลิป', 'gold'] : paid > 0 ? ['ค้าง ' + money(left), 'gold'] : ['ยังไม่จ่าย', 'bad'];
     return { r, ls, gross, due, paid, pend, left, conf, out, stt, ps };
@@ -151,7 +151,7 @@
   function staffView(p, s) {
     const ppl = people(p, s), cs = {}; ppl.forEach(x => cs[x.pk] = calc(p, s, x.pk));
     const inn = ppl.filter(x => !cs[x.pk].out), open = p.status === 'open';
-    const tabs = [['sum', 'ภาพรวม'], ['ppl', 'รายชื่อ'], ['ord', 'สรุปสั่งร้าน']].concat(T() ? [['set', 'ตั้งค่า']] : [['me', 'ของฉัน']]);
+    const tabs = [['sum', 'ภาพรวม'], ['ppl', 'รายชื่อ'], ['ord', p.kind === 'weekly' ? 'สรุปรายสัปดาห์' : 'สรุปสั่งร้าน']].concat(T() ? [['set', 'ตั้งค่า']] : [['me', 'ของฉัน']]);
     if (!tabs.some(t => t[0] === P.tab)) P.tab = 'sum';
     let b = '<div class="tabs" role="tablist">' + tabs.map(t => '<button role="tab" aria-selected="' + (P.tab === t[0]) + '" class="' + (P.tab === t[0] ? 'on' : '') + '" data-act="pjTab" data-t="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>';
     if (!open) b += '<div class="note">โครงการปิดแล้ว' + (p.ledgerNo ? ' · ออกใบรับเงินรวมเลขที่ ' + esc(p.ledgerNo) + ' ในบัญชีชมรมแล้ว' : '') + '</div>';
@@ -202,7 +202,7 @@
   function settingsHTML(p) {
     const st = p.staff || {}, sids = A.activeSids().sort(A.byClass);
     return '<form class="form card" id="pjset" data-p="' + esc(p.id) + '">' + fld('ชื่อโครงการ', '<input class="in" name="name" required value="' + esc(p.name || '') + '">') + fld('รายละเอียด / วิธีโอนเงิน', '<textarea class="in" name="desc" rows="3">' + esc(p.desc || '') + '</textarea>') +
-      '<div class="g3">' + fld('รูปแบบโครงการ', '<select class="in" name="kind">' + opt([['standard','โครงการทั่วไป / เสื้อ'],['weekly','เก็บเงินรายสัปดาห์']], p.kind || 'standard') + '</select>') + fld('ยอดเก็บต่อสัปดาห์ (บาท)', '<input class="in" name="weeklyAmount" type="number" min="0" step="0.01" value="' + esc(p.weeklyAmount || 0) + '">') + fld('เริ่มเก็บวันที่', '<input class="in" type="date" name="weeklyStart" value="' + esc(p.weeklyStart || A.todayISO()) + '">') + '</div><div class="g3">' + fld('สิ้นสุดการเก็บ (ไม่บังคับ)', '<input class="in" type="date" name="weeklyEnd" value="' + esc(p.weeklyEnd || '') + '">') + fld('ปิดรับวันที่', '<input class="in" type="date" name="deadline" value="' + esc(p.deadline || '') + '">') + '</div>' +
+      '<div class="g3">' + fld('รูปแบบโครงการ', '<select class="in" name="kind">' + opt([['standard','โครงการทั่วไป / เสื้อ'],['weekly','เก็บเงินรายสัปดาห์']], p.kind || 'standard') + '</select>') + fld('ยอดเก็บต่อสัปดาห์ (บาท)', '<input class="in" name="weeklyAmount" type="number" min="0" step="0.01" value="' + esc(p.weeklyAmount || 0) + '">') + fld('เริ่มเก็บวันที่', '<input class="in" type="date" name="weeklyStart" value="' + esc(p.weeklyStart || A.todayISO()) + '">') + '</div><div class="g3">' + fld('สิ้นสุดการเก็บ (ไม่บังคับ)', '<input class="in" type="date" name="weeklyEnd" value="' + esc(p.weeklyEnd || '') + '">') + fld('ปิดรับวันที่', '<input class="in" type="date" name="deadline" value="' + esc(p.deadline || '') + '">') + fld('หน่วยวัด', '<select class="in" name="unit">' + opt([['นิ้ว','นิ้ว'],['ซม.','ซม.']], p.unit || 'นิ้ว') + '</select>') + fld('เผื่อรอบอก', '<input class="in" name="ease" inputmode="decimal" value="' + esc(p.ease === undefined ? 2 : p.ease) + '">') + '</div>' +
       '<label class="ck" style="display:flex;gap:8px;margin:6px 0 12px"><input type="checkbox" name="selfMeasure"' + (p.selfMeasure ? ' checked' : '') + '>ให้นักเรียนกรอกขนาดตัวเองได้</label>' +
       '<div class="lb">รายการและราคา</div><div class="pj-ed" data-list="it">' + items(p).map(rowItem).join('') + '</div><button type="button" class="btn ghost sm" data-add="it">+ เพิ่มรายการ</button>' +
       '<div class="lb" style="margin-top:14px">ตารางไซซ์ (' + esc(p.unit || 'นิ้ว') + ')</div><div class="muted">ใส่ตามตารางของร้าน · “+บาท” = ราคาเพิ่มของไซซ์นั้น</div><div class="pj-ed" data-list="sz">' + sizes(p).map(rowSize).join('') + '</div><button type="button" class="btn ghost sm" data-add="sz">+ เพิ่มไซซ์</button>' +
