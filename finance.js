@@ -27,7 +27,7 @@
   };
   function ledgerMonth(t) {
     const raw=typeof t.date==='string'?t.date:'';
-    if(/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)) return raw.slice(0,7);
+    if(/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw.slice(0,7);
     const stamp=Number(t.at),d=Number.isFinite(stamp)&&stamp>0?new Date(stamp):new Date();
     return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
   }
@@ -89,7 +89,7 @@
     }
     if (canMake()) b += '<div class="row wrap" style="margin-bottom:14px"><button class="btn gold" data-act="txNew" data-k="in">ออกใบรับเงิน</button><button class="btn" data-act="txNew" data-k="out">ออกใบเบิกเงิน</button>' + (seeAll() ? '<button class="btn ghost" data-act="finExport">' + ic('down', 18) + 'ส่งออกบัญชี</button>' : '') + '</div>';
     if (A.teacher() && pend().length) b += '<section class="card"><div class="lb">รอครูอนุมัติ (' + pend().length + ')</div>' + pend().map(txRow).join('') + '</section>';
-    const ks=Object.keys(months).filter(k=>/^\\d{4}-\\d{2}$/.test(k)).sort().reverse();
+    const ks=Object.keys(months).filter(k=>/^\d{4}-\d{2}$/.test(k)).sort().reverse();
     b += '<section class="card"><div class="lb">สรุปรายเดือน</div><div class="tw"><table class="tb"><thead><tr><th>เดือน</th><th>รายรับ</th><th>รายจ่าย</th><th>คงเหลือสุทธิ</th></tr></thead><tbody>' + ks.map(k=>{const v=months[k]&&typeof months[k]==='object'?months[k]:{};const inc=Number(v.in)||0,out=Number(v.out)||0;return '<tr><td><b>'+moTH(k)+'</b></td><td>'+money(inc)+'</td><td>'+money(out)+'</td><td>'+money(inc-out)+'</td></tr>';}).join('') +
       '<tr><td><b>รวมทั้งปี</b></td><td><b>' + money(s.inSum) + '</b></td><td><b>' + money(s.outSum) + '</b></td><td><b>' + money(s.bal) + '</b></td></tr></tbody></table></div></section>';
     if (seeAll()) { const l = txs().filter(t => FI.tab === 'all' || t.kind === FI.tab);
