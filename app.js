@@ -564,11 +564,13 @@
      จัดหน้าด้วยการวัดความสูงจริงของเนื้อหา (ไม่ตัดข้อความ) · เลือกแนวตั้ง/แนวนอน · โปสเตอร์หน้าเดียวหรือหลายหน้า A4 */
   const CONTENTS = [['full', 'บอร์ดรวม: โครงสร้างผู้บริหารด้านบน สมาชิกด้านล่าง'], ['chart', 'แผนผังผู้บริหารชมรมอย่างเดียว'], ['all', 'สมาชิกทุกคนแบบการ์ด'], ['am', 'ผู้ซ้อมรอบเช้า'], ['pm', 'ผู้ซ้อมรอบเย็น']];
   const printHead = (title, sub) => '<div class="rp-head"><img src="' + C.club.logoPrint + '" alt=""><div class="grow"><div class="rp-t">' + esc(title) + '</div><div class="rp-s">' + esc(sub) + '</div></div><img class="sch" src="icons/school-logo.png" alt=""></div>';
-  /* การ์ดบุคคล: แสดงครบทุกบรรทัด ตำแหน่ง ชั้น เครื่องดนตรีทุกชนิด และระดับฝีมือ */
+  /* การ์ดบุคคล: แสดงข้อมูลสมาชิกจริง และทำเครื่องหมายดาวที่เครื่องดนตรีหลักจากฟิลด์ main */
   function bpCard(m, sid, src, o) {
     o = o || {}; const lv = sid ? topLv(sid) : 0, ins = sid ? insts(m) : [];
+    const instHTML = ins.length ? '<div class="bp-i">' + ins.map(i => '<span class="bp-inst' + (m.main === i ? ' primary' : '') + '">' +
+      (m.main === i ? '<span class="bp-star" title="เครื่องดนตรีหลัก">★</span> ' : '') + esc(i) + '</span>').join('') + '</div>' : '';
     return '<div class="bp ' + (o.size || '') + '">' + bigAv(m, src) + '<div class="bp-n">' + esc(m.first ? fullName(m) : m.name) + '</div>' + (o.role ? '<div class="bp-r">' + esc(o.role) + '</div>' : '') +
-      (sid ? '<div class="bp-c">' + esc(cls(m) + ' · ' + typeName(m.type)) + '</div>' : '') + (ins.length ? '<div class="bp-i">' + esc(ins.join(' · ')) + '</div>' : '') + (lv ? '<div class="bp-l">' + esc(lvName(lv)) + '</div>' : '') + '</div>';
+      (sid ? '<div class="bp-c">' + esc(cls(m) + ' · ' + typeName(m.type)) + '</div>' : '') + instHTML + (lv ? '<div class="bp-l">' + esc(lvName(lv)) + '</div>' : '') + '</div>';
   }
   async function boardData(content) {
     const ms = members(), act = activeSids(), withRole = id => act.filter(s => (roleOf(s) || {}).role === id).sort(byClass);
@@ -592,7 +594,7 @@
   /* โปสเตอร์หน้าเดียว สัดส่วนกระดาษชุด A: ขยายความกว้างของผืนงานจนเนื้อหาทั้งหมดลงพอดี แล้วส่งออกด้วยความละเอียดสูง */
   async function buildPoster(content, land) {
     const d = await boardData(content), pg = document.createElement('div'); pg.className = 'rp-page poster' + (land ? ' land' : '');
-    pg.innerHTML = printHead(d.title, d.sub) + '<div class="bx">' + d.blocks.map(b => '<div class="bx-sec ' + (b.tier ? 'bx-t' : 'bx-g') + '">' + blockHTML(b).replace('></div>', '>' + b.cards.join('') + '</div>') + '</div>').join('') + '</div><div class="bx-foot">' + esc(C.club.full) + ' · ข้อมูล ณ ' + esc(M.thDate(Date.now())) + '</div>';
+    pg.innerHTML = printHead(d.title, d.sub) + '<div class="bx">' + d.blocks.map(b => '<div class="bx-sec ' + (b.tier ? 'bx-t' : 'bx-g') + '">' + blockHTML(b).replace('></div>', '>' + b.cards.join('') + '</div>') + '</div>').join('') + '</div><div class="bx-foot"><span class="bp-legend-star">★</span> เครื่องดนตรีหลัก <span class="bp-legend-sep">·</span> ' + esc(C.club.full) + ' · ข้อมูล ณ ' + esc(M.thDate(Date.now())) + '</div>';
     const st = stageEl(pg); await ready(pg); const R = land ? 1 / Math.SQRT2 : Math.SQRT2; let W = land ? 1123 : 794;
     for (; W < 7000; W += 40) { pg.style.width = W + 'px'; pg.style.height = 'auto'; if (pg.offsetHeight <= W * R) break; }
     const H = Math.round(W * R); pg.style.height = H + 'px'; pg.dataset.w = W; pg.dataset.h = H; st.remove();
@@ -615,7 +617,7 @@
         n++;
       }
     }
-    pages.forEach((p, i) => { $('.rp-foot', p).textContent = 'หน้า ' + (i + 1) + ' / ' + pages.length; }); st.remove(); return root;
+    pages.forEach((p, i) => { $('.rp-foot', p).textContent = '★ เครื่องดนตรีหลัก · หน้า ' + (i + 1) + ' / ' + pages.length; }); st.remove(); return root;
   }
   const buildBoard = (content, land, poster) => poster ? buildPoster(content, land) : buildA4(content, land);
   function rosterDocx(sc) {
