@@ -40,6 +40,15 @@ try {
         await page.getByRole('button', { name: 'เข้าสู่ระบบด้วยอีเมลโรงเรียน' }).click();
         await page.locator('.modal-in .acct').nth(role.accountIndex).waitFor({ timeout: 10000 });
         await page.locator('.modal-in .acct').nth(role.accountIndex).click();
+        await page.waitForFunction(() =>
+          document.querySelector('.page[data-page="home"]') ||
+          document.querySelector('.clubpick [data-club="spw"]'),
+          null,
+          { timeout: 15000 }
+        );
+        if (!(await page.locator('.page[data-page="home"]').count())) {
+          await page.locator('.clubpick [data-club="spw"]').click();
+        }
         await page.locator('.page[data-page="home"]').waitFor({ timeout: 20000 });
 
         const identityText = await page.locator('.home-hero').innerText();
