@@ -509,6 +509,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .side-link.on { border-color: rgba(243, 201, 91, .22); box-shadow: inset 3px 0 0 var(--gold); }
   .side-link:hover { transform: translateX(2px); }
   .topbar {
+    position: relative;
     margin: 0 32px;
     border-bottom: 1px solid rgba(94, 54, 80, .10);
     border-radius: 0 0 20px 20px;
@@ -693,17 +694,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     radial-gradient(circle at 100% 90%, rgba(255, 255, 255, .07), transparent 18rem),
     linear-gradient(135deg, var(--deep), var(--plum));
 }
-.login::before, .login::after {
+.login::before {
   content: "";
   position: absolute;
   width: 230px;
   height: 230px;
+  top: -150px;
+  right: -70px;
   border: 1px solid rgba(243, 201, 91, .20);
   border-radius: 50%;
+  box-shadow: 0 0 0 18px rgba(243, 201, 91, .04), 0 0 0 38px rgba(243, 201, 91, .03);
   pointer-events: none;
 }
-.login::before { top: -150px; right: -70px; box-shadow: 0 0 0 18px rgba(243, 201, 91, .04), 0 0 0 38px rgba(243, 201, 91, .03); }
-.login::after { bottom: -170px; left: -100px; opacity: .55; }
 .login-card { position: relative; z-index: 1; }
 @media (hover: hover) and (pointer: fine) {
   .card:not(.hero):hover { border-color: rgba(94, 54, 80, .18); }
