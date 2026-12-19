@@ -20,18 +20,40 @@
   const pend = () => txs().filter(t => t.status === 'pending');
   A.NAVS.push({ id: 'finance', label: 'การเงิน', icon: 'wallet', order: 60, badge: () => A.teacher() ? pend().length : 0 });
 
-  const txs = () => Object.keys(A.D.ledger || {}).map(id => Object.assign({ id }, A.D.ledger[id])).filter(t => t.no).sort((a, b) => (b.date + b.at).localeCompare(a.date + a.at));
+  const txs = () => {
+    const ledger=A.D&&A.D.ledger&&typeof A.D.ledger==='object'?A.D.ledger:{};
+    return Object.keys(ledger).map(id=>Object.assign({id},ledger[id]&&typeof ledger[id]==='object'?ledger[id]:{}))
+      .filter(t=>t&&t.no).sort((a,b)=>String(b.date||'').concat(b.at||'').localeCompare(String(a.date||'').concat(a.at||'')));
+  };
+  function ledgerMonth(t) {
+    const raw=typeof t.date==='string'?t.date:'';
+    if(/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw.slice(0,7);
+    const stamp=Number(t.at),d=Number.isFinite(stamp)&&stamp>0?new Date(stamp):new Date();
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+  }
   function summarize(list) {
     const s = { bal: 0, inSum: 0, outSum: 0, months: {}, n: 0, at: Date.now(), schema: 2 };
-    list.filter(t => t.status === 'approved' && t.fundType !== 'weekly_savings' && !(t.title||'').startsWith('เงินเก็บรายสัปดาห์')).forEach(t => { const k = t.date.slice(0, 7), a = +t.amount || 0; s.months[k] = s.months[k] || { in: 0, out: 0 }; if (t.kind === 'in') { s.inSum += a; s.months[k].in += a; } else { s.outSum += a; s.months[k].out += a; } s.n++; });
-    ['inSum', 'outSum'].forEach(k => s[k] = Math.round(s[k] * 100) / 100); s.bal = Math.round((s.inSum - s.outSum) * 100) / 100; return s;
+    (Array.isArray(list)?list:[]).filter(t=>t&&t.status==='approved'&&t.fundType!=='weekly_savings'&&!String(t.title||'').startsWith('เงินเก็บรายสัปดาห์')).forEach(t=>{
+      const k=ledgerMonth(t),a=Number(t.amount)||0;
+      s.months[k]=s.months[k]||{in:0,out:0};
+      if(t.kind==='in'){s.inSum+=a;s.months[k].in+=a;}else if(t.kind==='out'){s.outSum+=a;s.months[k].out+=a;}
+      s.n++;
+    });
+    ['inSum','outSum'].forEach(k=>s[k]=Math.round(s[k]*100)/100);
+    s.bal=Math.round((s.inSum-s.outSum)*100)/100;return s;
   }
-  const sum = () => seeAll() ? summarize(txs()) : Object.assign({ bal: 0, inSum: 0, outSum: 0, months: {} }, A.D.finsum || {});
+  const sum = () => {
+    if(seeAll()) return summarize(txs());
+    const f=A.D&&A.D.finsum&&typeof A.D.finsum==='object'?A.D.finsum:{};
+    return {bal:Number(f.bal)||0,inSum:Number(f.inSum)||0,outSum:Number(f.outSum)||0,months:f.months&&typeof f.months==='object'?f.months:{}};
+  };
   function savingsSummary() {
     const list=txs().filter(t=>(t.fundType==='weekly_savings'||(t.title||'').startsWith('เงินเก็บรายสัปดาห์'))&&t.status==='approved');
     const s={total:0,held:0,transferred:0,combined:0,mixed:0,items:list.length,unposted:0,unpostedItems:0,pending:0,pendingItems:0};
     list.forEach(t=>{const a=+t.amount||0;s.total+=a;if(t.fundBreakdown){['held','transferred','combined'].forEach(k=>s[k]+=(+t.fundBreakdown[k]||0));}else{const h=t.fundStatus||'held';if(s[h]!==undefined)s[h]+=a;}});
-    const live=A.weeklyFinanceSummary?A.weeklyFinanceSummary():{};
+    let live={};
+    try { if(typeof A.weeklyFinanceSummary==='function') live=A.weeklyFinanceSummary()||{}; }
+    catch(er) { console.error('weekly finance summary failed',er); }
     s.unposted=+live.total||0;s.unpostedItems=+live.items||0;s.pending=+live.pending||0;s.pendingItems=+live.pendingItems||0;
     s.total+=s.unposted;s.held+=(+live.held||0);s.transferred+=(+live.transferred||0);s.combined+=(+live.combined||0);
     ['total','held','transferred','combined','mixed','unposted','pending'].forEach(k=>s[k]=Math.round(s[k]*100)/100);
@@ -39,14 +61,19 @@
   }
   /* ครูเขียนสรุปให้สมาชิกอ่าน ทุกครั้งที่สถานะรายการเปลี่ยน */
   function publish(changed) { const list = txs().map(t => changed && t.id === changed.id ? Object.assign({}, t, changed) : t); if (changed && !list.some(t => t.id === changed.id)) list.push(changed); A.W(B.set(Y() + '/finsum', summarize(list))); }
-  const moTH = k => A.MONTHS_F[+k.slice(5) - 1] + ' ' + (+k.slice(0, 4) + 543);
+  const moTH = k => {
+    const p=String(k||'').split('-'),y=Number(p[0]),m=Number(p[1]);
+    const names=Array.isArray(A.MONTHS_F)&&A.MONTHS_F.length===12?A.MONTHS_F:['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+    return Number.isFinite(y)&&m>=1&&m<=12?names[m-1]+' '+(y+543):String(k||'ไม่ระบุเดือน');
+  };
 
   function txRow(t) {
-    return '<button class="txr" data-act="txOpen" data-id="' + esc(t.id) + '"><span class="grow"><b>' + esc(t.title) + '</b><span class="muted">' + esc(KN[t.kind] + ' เลขที่ ' + t.no + ' · ' + A.dTH(t.date, 'short') + (t.fundType==='weekly_savings'?' · เงินเก็บแยกบัญชี':'') + (t.fundStatus? ' · '+({held:'แยกเก็บ',transferred:'โอนเข้าบัญชีชมรม',combined:'รวมเงินส่วนกลาง',mixed:'แยกหลายช่องทาง'})[t.fundStatus]:'') + (t.party ? ' · ' + t.party : '')) + '</span><span>' + chip(STT[t.status][0], STT[t.status][1]) + '</span></span>' +
-      '<span class="amt ' + (t.status === 'void' ? 'void' : t.kind) + '">' + (t.kind === 'in' ? '+ ' : '− ') + money(t.amount) + '</span></button>';
+    const state=STT[t.status]||['ไม่ระบุสถานะ','line'],kind=KN[t.kind]||'รายการ';
+    return '<button class="txr" data-act="txOpen" data-id="' + esc(t.id) + '"><span class="grow"><b>' + esc(t.title||'ไม่ระบุรายการ') + '</b><span class="muted">' + esc(kind + ' เลขที่ ' + (t.no||'-') + ' · ' + (t.date?A.dTH(t.date,'short'):'ไม่ระบุวันที่') + (t.fundType==='weekly_savings'?' · เงินเก็บแยกบัญชี':'') + (t.fundStatus? ' · '+({held:'แยกเก็บ',transferred:'โอนเข้าบัญชีชมรม',combined:'รวมเงินส่วนกลาง',mixed:'แยกหลายช่องทาง'})[t.fundStatus]:'') + (t.party ? ' · ' + t.party : '')) + '</span><span>' + chip(state[0],state[1]) + '</span></span>' +
+      '<span class="amt ' + (t.status === 'void' ? 'void' : t.kind) + '">' + (t.kind === 'in' ? '+ ' : '− ') + money(Number(t.amount)||0) + '</span></button>';
   }
   A.V.finance = function () {
-    const s = sum(), mo = A.todayISO().slice(0, 7), m = s.months[mo] || { in: 0, out: 0 };
+    const s=sum(),mo=A.todayISO().slice(0,7),months=s.months&&typeof s.months==='object'?s.months:{},m=months[mo]||{in:0,out:0};
     let b = '<section class="card hero"><div class="hero-sub">ยอดเงินคงเหลือ · ปีการศึกษา ' + esc(A.year()) + '</div><div class="bal">' + money(s.bal) + '</div><div class="hero-sub">บาท · คำนวณจากรายการที่ครูอนุมัติแล้ว</div>' +
       '<div class="row" style="margin-top:12px;border-top:1px solid #5E3650;padding-top:10px"><div class="grow"><div class="hero-sub">รายรับเดือนนี้</div><b>+ ' + money(m.in) + '</b></div><div class="grow"><div class="hero-sub">รายจ่ายเดือนนี้</div><b>− ' + money(m.out) + '</b></div></div></section>';
     if (seeAll()) { const w=savingsSummary();
@@ -62,14 +89,23 @@
     }
     if (canMake()) b += '<div class="row wrap" style="margin-bottom:14px"><button class="btn gold" data-act="txNew" data-k="in">ออกใบรับเงิน</button><button class="btn" data-act="txNew" data-k="out">ออกใบเบิกเงิน</button>' + (seeAll() ? '<button class="btn ghost" data-act="finExport">' + ic('down', 18) + 'ส่งออกบัญชี</button>' : '') + '</div>';
     if (A.teacher() && pend().length) b += '<section class="card"><div class="lb">รอครูอนุมัติ (' + pend().length + ')</div>' + pend().map(txRow).join('') + '</section>';
-    const ks = Object.keys(s.months).sort().reverse();
-    b += '<section class="card"><div class="lb">สรุปรายเดือน</div><div class="tw"><table class="tb"><thead><tr><th>เดือน</th><th>รายรับ</th><th>รายจ่าย</th><th>คงเหลือสุทธิ</th></tr></thead><tbody>' + ks.map(k => '<tr><td><b>' + moTH(k) + '</b></td><td>' + money(s.months[k].in) + '</td><td>' + money(s.months[k].out) + '</td><td>' + money(s.months[k].in - s.months[k].out) + '</td></tr>').join('') +
+    const ks=Object.keys(months).filter(k=>/^\d{4}-\d{2}$/.test(k)).sort().reverse();
+    b += '<section class="card"><div class="lb">สรุปรายเดือน</div><div class="tw"><table class="tb"><thead><tr><th>เดือน</th><th>รายรับ</th><th>รายจ่าย</th><th>คงเหลือสุทธิ</th></tr></thead><tbody>' + ks.map(k=>{const v=months[k]&&typeof months[k]==='object'?months[k]:{};const inc=Number(v.in)||0,out=Number(v.out)||0;return '<tr><td><b>'+moTH(k)+'</b></td><td>'+money(inc)+'</td><td>'+money(out)+'</td><td>'+money(inc-out)+'</td></tr>';}).join('') +
       '<tr><td><b>รวมทั้งปี</b></td><td><b>' + money(s.inSum) + '</b></td><td><b>' + money(s.outSum) + '</b></td><td><b>' + money(s.bal) + '</b></td></tr></tbody></table></div></section>';
     if (seeAll()) { const l = txs().filter(t => FI.tab === 'all' || t.kind === FI.tab);
       b += '<div class="tabs" role="tablist">' + [['all', 'ทั้งหมด'], ['in', 'รายรับ'], ['out', 'รายจ่าย']].map(t => '<button role="tab" aria-selected="' + (FI.tab === t[0]) + '" class="' + (FI.tab === t[0] ? 'on' : '') + '" data-act="finTab" data-t="' + t[0] + '">' + t[1] + '</button>').join('') + '</div><section class="card">' + (l.map(txRow).join('') || '<div class="empty">ยังไม่มีรายการ</div>') +
         '<div class="muted" style="margin-top:10px">รายการที่บันทึกแล้วแก้ไขไม่ได้ หากผิดให้ครูยกเลิกแล้วออกใบใหม่</div></section>'; }
     else b += '<div class="muted">สมาชิกทั่วไปเห็นยอดคงเหลือและสรุปรายเดือน รายการย่อยดูได้เฉพาะคณะกรรมการบริหารและครู</div>';
     return { title: 'การเงินชมรม', body: b };
+  };
+  const renderFinance=A.V.finance;
+  A.V.finance=function(){
+    try{return renderFinance();}
+    catch(er){
+      console.error('finance page render failed',er);
+      const msg=er&&er.message?String(er.message):'UNKNOWN';
+      return {title:'การเงินชมรม',body:'<section class="card"><div class="lb">ระบบการเงินยังแสดงข้อมูลไม่สำเร็จ</div><div class="note bad">ข้อผิดพลาด: '+esc(msg)+'</div><div class="muted">ข้อมูลบัญชีเดิมยังไม่ถูกแก้ไข กรุณากดลองโหลดหน้าใหม่อีกครั้ง หากยังเกิดปัญหา โปรดแจ้งข้อความข้อผิดพลาดนี้</div><button class="btn gold block" data-act="finReload">โหลดหน้าใหม่</button></section>'};
+    }
   };
   A.TODO.push(() => A.teacher() ? { n: pend().length, label: 'รายการเงินรออนุมัติ', href: '#/finance' } : null);
   A.HOME.push({ order: 60, html: () => '<a class="card rowcard" href="#/finance"><div class="grow"><div class="lb" style="margin:0">ยอดเงินคงเหลือของชมรม</div><div class="num">' + money(sum().bal) + ' บาท</div></div>' + (A.teacher() && pend().length ? chip('รออนุมัติ ' + pend().length, 'gold') : '<span class="muted">ดูสรุป</span>') + '</a>' });
@@ -89,6 +125,7 @@
 
   Object.assign(A.ACT, {
     finTab: d => { FI.tab = d.t; A.rerender(); },
+    finReload: () => A.rerender(),
     txNew: d => {
       if (!canMake()) return; const k = d.k;
       if (A.STATUS.online === false) return toast('ต้องออนไลน์จึงจะออก' + KN[k] + 'ได้ (เพื่อไม่ให้เลขที่ซ้ำ)', 4000);
