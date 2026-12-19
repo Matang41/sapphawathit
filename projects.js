@@ -167,9 +167,9 @@
     if(paused)b+='<div class="note warn">ขณะนี้หยุดเก็บเงินชั่วคราว ระบบจะไม่นับรอบในช่วงที่หยุด</div>';
     if(p.weeklyEnd)b+='<div class="muted">สิ้นสุดโครงการ '+esc(A.dTH(p.weeklyEnd,'short'))+'</div>';
     b+='</section><section class="card"><div class="lb">ประวัติการชำระ</div>'+(c.ps.slice().reverse().map(payRow).join('')||'<div class="muted">ยังไม่มีรายการชำระเงิน</div>')+'</section>';
-    if(p.status==='open'&&!paused&&c.left>0&&!c.r.ex)b+='<button class="btn gold block pj-week-pay" data-act="pjPay" data-p="'+esc(p.id)+'" data-k="'+esc(me())+'">ชำระเงิน / แนบสลิป</button>';
+    if(p.status==='open'&&!paused&&c.left>c.pend&&!c.r.ex)b+='<button class="btn gold block pj-week-pay" data-act="pjPay" data-p="'+esc(p.id)+'" data-k="'+esc(me())+'">ชำระเงิน / แนบสลิป</button>';
     else if(p.status!=='open')b+='<div class="note">โครงการปิดรับชำระแล้ว</div>';
-    else if(!paused&&c.left<=0)b+='<div class="note">ยอดชำระครบแล้ว ขอบคุณครับ!</div>';
+    else if(!paused&&c.left<=c.pend&&c.pend>0)b+='<div class="note warn">ส่งหลักฐานแล้ว '+money(c.pend)+' บาท กำลังรอครูตรวจสอบ</div>'; else if(!paused&&c.left<=0)b+='<div class="note">ยอดชำระครบแล้ว ขอบคุณครับ!</div>';
     if(c.pend)b+='<div class="muted" style="margin-top:8px">มีรายการ '+money(c.pend)+' บาทที่กำลังรอตรวจสอบ</div>';
     return b;
   }
@@ -427,7 +427,7 @@
   /* ---------- รับเงิน / แนบสลิป ---------- */
   function payModal(pid, pk) {
     const p = pj(pid); if (!p) return; const s = data(p), c = calc(p, s, pk), stf = can(p, 'pay') && !(pk === me() && !T()); if(p.kind==='weekly'&&weeklyPaused(p))return toast('ขณะนี้หยุดรับเงินชั่วคราว');
-    const w = modal('<h3>' + (stf ? 'บันทึกการรับเงิน' : 'แนบสลิปโอนเงิน') + '</h3><form class="form">' + (p.kind==='weekly'?'<div class="note">ยอดค้างชำระ '+money(c.left)+' บาท · ระบบจะจัดสรรยอดไปยังรอบเก่าสุดให้อัตโนมัติ</div>':'')+'<div class="g3">' + fld('จำนวนเงิน (บาท)', '<input class="in" id="py-a" inputmode="decimal" required max="' + (p.kind==='weekly'?c.left:'') + '" value="' + (c.left > 0 ? c.left : '') + '">') +
+    const w = modal('<h3>' + (stf ? 'บันทึกการรับเงิน' : 'แนบสลิปโอนเงิน') + '</h3><form class="form">' + (p.kind==='weekly'?'<div class="note">ยอดค้างชำระ '+money(c.left)+' บาท · ระบบจะจัดสรรยอดไปยังรอบเก่าสุดให้อัตโนมัติ</div>':'')+'<div class="g3">' + fld('จำนวนเงิน (บาท)', '<input class="in" id="py-a" inputmode="decimal" required max="' + (p.kind==='weekly'?Math.max(0,c.left-c.pend):'') + '" value="' + (p.kind==='weekly'?Math.max(0,c.left-c.pend):c.left>0?c.left:'') + '">') +
       (stf ? fld('วิธีชำระ', '<select class="in" id="py-m">' + opt([['เงินสด', 'เงินสด'], ['โอนเงิน', 'โอนเงิน']]) + '</select>') : '') + '</div>' +
       fld('ภาพหลักฐาน' + (stf ? ' (ถ้ามี)' : ''), '<input class="in" type="file" accept="image/*" id="py-f"' + (stf ? '' : ' required') + '>') + fld('หมายเหตุ', '<input class="in" id="py-n" maxlength="120">') +
       '<div class="muted" id="py-t"></div><div class="note warn">' + (stf ? 'บันทึกแล้วแก้จำนวนไม่ได้ ผิดให้ยกเลิกแล้วบันทึกใหม่' : 'ส่งแล้วสถานะเป็น “รอตรวจ” จนกว่าครูหรือเหรัญญิกจะยืนยัน') + '</div><div class="note bad" id="py-e" hidden></div>' +
