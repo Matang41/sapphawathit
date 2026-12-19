@@ -42,7 +42,16 @@
     let left=amount,alloc={}; weeklyPeriods(p).forEach(k=>{const due=Math.max(0,(+p.weeklyAmount||0)-(paid[k]||0)),take=Math.min(left,due);if(take>0){alloc[k]=Math.round(take*100)/100;left=Math.round((left-take)*100)/100;}}); return {alloc,left};
   }
   function weeklyStatusForPerson(p,s,pk) {
-    return weeklyPeriods(p).map((k,i)=>{let paid=0,pending=0;pays(s,pk).filter(x=>x.st!=='void').forEach(x=>{const n=x.alloc?((+x.alloc[k])||0):(x.weekKey===k?(+x.amt||0):0);if(x.st==='ok')paid+=n;else if(x.st==='pending')pending+=n;});const due=+p.weeklyAmount||0;return {key:k,no:i+1,paid,pending,due,left:Math.max(0,due-paid-pending),state:paid>=due?'paid':paid+pending>=due?'pending':paid>0||pending>0?'partial':'unpaid'};});
+    const periods=weeklyPeriods(p),due=+p.weeklyAmount||0,rows={};
+    periods.forEach((k,i)=>rows[k]={key:k,no:i+1,paid:0,pending:0,due});
+    /* รายการเก่าที่ไม่มี alloc ต้องจัดยอดย้อนหลังไปยังรอบค้างที่เก่าที่สุดตามลำดับรับเงินจริง */
+    pays(s,pk).filter(x=>x.st==='ok'||x.st==='pending').forEach(x=>{
+      const field=x.st==='ok'?'paid':'pending',keys=x.alloc&&typeof x.alloc==='object'?Object.keys(x.alloc):[];
+      if(keys.length){keys.forEach(k=>{if(rows[k])rows[k][field]+=(+x.alloc[k]||0);});return;}
+      let left=+x.amt||0;
+      periods.forEach(k=>{if(left<=0.009)return;const r=rows[k],take=Math.min(left,Math.max(0,due-r.paid-r.pending));if(take>0){r[field]+=take;left=Math.round((left-take)*100)/100;}});
+    });
+    return periods.map(k=>{const r=rows[k],paid=r.paid,pending=r.pending,left=Math.max(0,r.due-paid-pending);return Object.assign({},r,{left,state:paid>=r.due?'paid':paid+pending>=r.due?'pending':paid>0||pending>0?'partial':'unpaid'});});
   }
   function weeklyTotals(p,s) {
     const out={};
@@ -477,4 +486,21 @@
         else await M.exportPDF(A.tablePages(title, sub, head, rows, { widths, align: al, foot: 'ข้อมูล ณ ' + M.thDate(Date.now()) + ' ·' }), name + '.pdf'); msg.textContent = 'เสร็จแล้ว'; }
       catch (er) { msg.textContent = 'ส่งออกไม่สำเร็จ: ' + (er.message || er); } });
   }
+  /* ยอดเก็บรายสัปดาห์ที่ยืนยันแล้วแต่ยังไม่ได้ออกใบรับเงินในบัญชีหลัก */
+  function weeklyFinanceSummary() {
+    const out={total:0,held:0,transferred:0,combined:0,items:0,pending:0,pendingItems:0};
+    projs().filter(p=>p.kind==='weekly'&&staff(p)).forEach(p=>{
+      const s=data(p); if(!s.ok.pay)return;
+      const totals=weeklyTotals(p,s),posted=p.weeklyLedger||{};
+      Object.keys(totals).forEach(k=>{
+        if(posted[k]&&posted[k].ledgerId)return;
+        const v=totals[k]; out.total+=+v.amount||0; out.items+=+v.count||0;
+        ['held','transferred','combined'].forEach(h=>out[h]+=(+((v.holding||{})[h])||0));
+      });
+      Object.keys(s.pay||{}).forEach(pk=>pays(s,pk).filter(x=>x.st==='pending').forEach(x=>{out.pending+=(+x.amt||0);out.pendingItems++;}));
+    });
+    Object.keys(out).forEach(k=>{if(k!=='items'&&k!=='pendingItems')out[k]=Math.round(out[k]*100)/100;});
+    return out;
+  }
+  A.weeklyFinanceSummary = weeklyFinanceSummary;
 })();
