@@ -37,6 +37,14 @@
     ['total','held','transferred','combined','mixed','unposted','pending'].forEach(k=>s[k]=Math.round(s[k]*100)/100);
     return s;
   }
+  /* ครูเขียนสรุปให้สมาชิกอ่าน ทุกครั้งที่สถานะรายการเปลี่ยน */
+  function publish(changed) { const list = txs().map(t => changed && t.id === changed.id ? Object.assign({}, t, changed) : t); if (changed && !list.some(t => t.id === changed.id)) list.push(changed); A.W(B.set(Y() + '/finsum', summarize(list))); }
+  const moTH = k => A.MONTHS_F[+k.slice(5) - 1] + ' ' + (+k.slice(0, 4) + 543);
+
+  function txRow(t) {
+    return '<button class="txr" data-act="txOpen" data-id="' + esc(t.id) + '"><span class="grow"><b>' + esc(t.title) + '</b><span class="muted">' + esc(KN[t.kind] + ' เลขที่ ' + t.no + ' · ' + A.dTH(t.date, 'short') + (t.fundType==='weekly_savings'?' · เงินเก็บแยกบัญชี':'') + (t.fundStatus? ' · '+({held:'แยกเก็บ',transferred:'โอนเข้าบัญชีชมรม',combined:'รวมเงินส่วนกลาง',mixed:'แยกหลายช่องทาง'})[t.fundStatus]:'') + (t.party ? ' · ' + t.party : '')) + '</span><span>' + chip(STT[t.status][0], STT[t.status][1]) + '</span></span>' +
+      '<span class="amt ' + (t.status === 'void' ? 'void' : t.kind) + '">' + (t.kind === 'in' ? '+ ' : '− ') + money(t.amount) + '</span></button>';
+  }
   A.V.finance = function () {
     const s = sum(), mo = A.todayISO().slice(0, 7), m = s.months[mo] || { in: 0, out: 0 };
     let b = '<section class="card hero"><div class="hero-sub">ยอดเงินคงเหลือ · ปีการศึกษา ' + esc(A.year()) + '</div><div class="bal">' + money(s.bal) + '</div><div class="hero-sub">บาท · คำนวณจากรายการที่ครูอนุมัติแล้ว</div>' +
