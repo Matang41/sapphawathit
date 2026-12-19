@@ -1018,3 +1018,48 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .page[data-page="manage"] .card .lb { display: flex; align-items: center; gap: 7px; }
 .page[data-page="manage"] .card { border-left: 3px solid rgba(184,141,54,.45); }
 .page[data-page="more"] .more-i { background: linear-gradient(145deg, #FFFDFA, #F8F1E7); }
+
+/* ---------- รุ่น 3.49: shared page-heading typography ---------- */
+/* Keep page titles visibly distinct from body copy across every module. */
+.page h1,
+.page h2,
+.page h3,
+.page h4 {
+  color: var(--deep);
+  font-family: var(--head);
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.page h1 { font-size: clamp(1.35rem, 2.5vw, 1.8rem); margin-bottom: .55em; }
+.page h2 { font-size: clamp(1.18rem, 2vw, 1.45rem); margin-bottom: .5em; }
+.page h3 { font-size: clamp(1.02rem, 1.6vw, 1.18rem); margin-bottom: .45em; }
+.page h4 { font-size: .98rem; margin-bottom: .4em; }
+.page .lb {
+  color: var(--plum);
+  font-family: var(--head);
+  font-size: .86rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.45;
+}
+.page .mo-h {
+  color: var(--deep);
+  font-family: var(--head);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.page .home-section-heading .lb { color: var(--plum); }
+.topbar h1 {
+  font-family: var(--head);
+  font-weight: 600;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, .08);
+}
+@media (min-width: 900px) {
+  .topbar h1 { color: var(--plum); }
+}
+@media (max-width: 599px) {
+  .page h1 { font-size: 1.35rem; }
+  .page h2 { font-size: 1.18rem; }
+  .page .lb { font-size: .84rem; }
+}
