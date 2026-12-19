@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   responsive-demo-smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Check out UI branch
@@ -24,7 +24,7 @@ jobs:
       - name: Install Playwright
         run: |
           npm init -y
-          npm install --no-save playwright@1.51.0
+          npm install --no-save playwright@1.66.1
           npx playwright install --with-deps chromium
 
       - name: Start local static server
