@@ -1148,3 +1148,182 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .rp-page.poster .bp-l,.rp-page.a4b .bp-l { border:1px solid #D8B969; background:#F7EAC4; color:#654A17; }
 .rp-page.poster .bx-foot,.rp-page.a4b .rp-foot { color:#725F72; font-size:12px; font-weight:600; }
 .rp-page.poster .bp-legend-sep { color:#B78B3E; padding:0 4px; }
+
+
+/* ===== v3.52 Sapphawathit official member board refinement =====
+   Warm ivory is the primary canvas; plum is reserved for framing,
+   the masthead and hierarchy labels. Keep member data untouched. */
+.rp-page.poster,
+.rp-page.a4b {
+  background-color: #FBF6EC !important;
+  background-image: linear-gradient(135deg, #FFFCF6 0%, #F7EFE2 55%, #F2E7D7 100%) !important;
+  color: #32183A;
+  border: 12px solid #35183D;
+  box-shadow: inset 0 0 0 2px #C8A45C, inset 0 0 0 6px rgba(200,164,92,.20);
+}
+.rp-page.poster { padding: 34px 38px 24px; }
+.rp-page.a4b { border-width: 8px; padding: 36px 40px 28px; }
+.rp-page.poster::before,
+.rp-page.a4b::before {
+  content: "";
+  position: absolute;
+  inset: 18px;
+  border: 1px solid rgba(184,141,54,.58);
+  border-radius: 5px;
+  pointer-events: none;
+  z-index: 0;
+}
+.rp-page.poster .rp-head,
+.rp-page.a4b .rp-head {
+  position: relative;
+  z-index: 1;
+  margin-bottom: 16px;
+  padding: 12px 18px;
+  border: 1px solid #B88D36;
+  border-bottom: 3px solid #B88D36;
+  border-radius: 12px 12px 7px 7px;
+  background: linear-gradient(105deg, #250B2E 0%, #572B56 58%, #35183D 100%);
+  box-shadow: 0 3px 10px rgba(37,11,46,.12);
+}
+.rp-page.poster .rp-head img,
+.rp-page.a4b .rp-head img { background: #FFFCF6; }
+.rp-page.poster .bx,
+.rp-page.a4b .bx { position: relative; z-index: 1; }
+.rp-page.poster .bx {
+  align-content: flex-start;
+  justify-content: center;
+  gap: 16px 34px;
+}
+.rp-page.poster .bx-sec,
+.rp-page.a4b .bx-sec { margin: 0; }
+.rp-page.poster .bx-lab,
+.rp-page.a4b .bx-lab {
+  min-width: 236px;
+  margin: 10px auto 12px;
+  padding: 8px 26px;
+  border: 1px solid #B88D36;
+  border-bottom-width: 2px;
+  border-radius: 999px;
+  background: linear-gradient(100deg, #32163B, #5A3156, #32163B);
+  color: #FFFFFF !important;
+  font-family: 'Noto Serif Thai', 'Sarabun', serif;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: .015em;
+}
+.rp-page.poster .bx-lab::after,
+.rp-page.a4b .bx-lab::after {
+  width: 34px;
+  height: 1px;
+  background: #E7C66A;
+  margin-top: 5px;
+}
+.rp-page.poster .bx-tier,
+.rp-page.a4b .bx-tier { gap: 12px 16px; }
+.rp-page.poster .bx-grid {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 13px;
+}
+.rp-page.a4b .bx-grid {
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 11px;
+}
+.rp-page.poster .bp,
+.rp-page.a4b .bp {
+  border: 1.5px solid #C7A15A;
+  border-radius: 12px;
+  padding: 12px 10px 11px;
+  background: linear-gradient(180deg, #FFFEFA 0%, #F8F0E2 100%);
+  box-shadow: 0 2px 7px rgba(55,28,55,.08);
+}
+.rp-page.poster .bp.lg,
+.rp-page.a4b .bp.lg {
+  border: 2px solid #B88D36;
+  background: linear-gradient(180deg, #FFF9E9 0%, #FFFDF8 100%);
+  box-shadow: 0 3px 10px rgba(120,81,26,.12);
+}
+.rp-page.poster .bp .rp-ph,
+.rp-page.a4b .bp .rp-ph {
+  border: 3px solid #C7A15A;
+  box-shadow: 0 0 0 3px rgba(255,255,255,.76);
+}
+.rp-page.poster .bp-n,
+.rp-page.a4b .bp-n {
+  color: #32183A;
+  font-size: 16.5px;
+  line-height: 1.4;
+}
+.rp-page.poster .bp-r,
+.rp-page.a4b .bp-r {
+  display: inline-block;
+  max-width: 100%;
+  margin: 5px auto 4px;
+  padding: 3px 11px;
+  border: 1px solid rgba(200,164,92,.72);
+  border-radius: 999px;
+  background: #4A2850;
+  color: #FFFFFF;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.rp-page.poster .bp-c,
+.rp-page.poster .bp-i,
+.rp-page.a4b .bp-c,
+.rp-page.a4b .bp-i {
+  color: #65586B;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.rp-page.poster .bp-i,
+.rp-page.a4b .bp-i {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.rp-page.poster .bp-inst,
+.rp-page.a4b .bp-inst {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border: 1px solid #E2D5E3;
+  border-radius: 999px;
+  background: #F3EDF4;
+  color: #503451;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.rp-page.poster .bp-inst.primary,
+.rp-page.a4b .bp-inst.primary {
+  border-color: #C49A45;
+  background: #FFF0C9;
+  color: #3D2340;
+  font-weight: 700;
+}
+.rp-page.poster .bp-star,
+.rp-page.a4b .bp-star,
+.rp-page.poster .bp-legend-star,
+.rp-page.a4b .bp-legend-star {
+  color: #A87516;
+  font-size: 1.1em;
+  font-weight: 800;
+}
+.rp-page.poster .bp-l,
+.rp-page.a4b .bp-l {
+  border: 1px solid #D8B969;
+  background: #F7EAC4;
+  color: #654A17;
+  font-size: 13px;
+  padding: 2px 11px;
+}
+.rp-page.poster .bx-foot,
+.rp-page.a4b .rp-foot {
+  position: relative;
+  z-index: 1;
+  color: #66556A;
+  font-size: 12.5px;
+  font-weight: 600;
+}
