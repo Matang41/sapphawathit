@@ -2,9 +2,10 @@
 
 /* ============ ธีม: ม่วงเปลือกมังคุด × ทอง (ตามตราชมรมสรรพวาทิต) ============ */
 :root {
-  --plum: #5E3650; --deep: #3F2236; --plum-l: #EFE4EB; --plum-m: #9C7F90;
-  --gold: #F3C95B; --gold-d: #C99A2E; --gold-l: #F4EAD0; --gold-ink: #6E4F0B;
-  --ink: #261720; --mut: #6B5A64; --line: #E6DDE2; --bg: #F6F2F4; --card: #fff; --on-dark: #E9DCE4; --plum-b: #C9B5C1;
+  --plum: #572B56; --deep: #250B2E; --plum-l: #F0E7EF; --plum-m: #A68FA4;
+  --gold: #E7C66A; --gold-d: #B88D36; --gold-l: #F6EBD1; --gold-ink: #62480F;
+  --ink: #30212E; --mut: #756874; --line: #E9DFE6; --bg: #FBF7F1; --card: #FFFDFA; --on-dark: #F4E9F1; --plum-b: #D2C0D0;
+  --wood: #9A6248; --wood-l: #F2E4DA;
   --ok: #1F5A2C; --ok-l: #E3F0E5; --bad: #8C1D2B; --bad-l: #FBEAEC;
   --r: 14px; --nav: 64px;
   --font: 'IBM Plex Sans Thai', 'Noto Sans Thai', 'Thonburi', 'Tahoma', system-ui, sans-serif;
@@ -448,8 +449,8 @@ html { scroll-behavior: smooth; }
 body {
   background-color: var(--bg);
   background-image:
-    radial-gradient(circle at 7% 4%, rgba(94, 54, 80, .045), transparent 26rem),
-    radial-gradient(circle at 96% 34%, rgba(243, 201, 91, .065), transparent 24rem);
+    radial-gradient(circle at 7% 4%, rgba(231, 198, 106, .10), transparent 27rem),
+    radial-gradient(circle at 96% 34%, rgba(154, 98, 72, .045), transparent 24rem);
 }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
@@ -479,9 +480,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .topbar h1 { letter-spacing: -.015em; }
 .logo { box-shadow: 0 2px 10px rgba(0, 0, 0, .12); }
 .tabbar {
-  background: rgba(255, 255, 255, .94);
+  background: rgba(255, 253, 250, .95);
   border-top: 1px solid rgba(94, 54, 80, .10);
-  box-shadow: 0 -8px 24px rgba(63, 34, 54, .07);
+  box-shadow: 0 -8px 24px rgba(37, 11, 46, .07);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   gap: 3px;
@@ -520,7 +521,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .card {
   border-radius: var(--ui-radius);
-  border-color: rgba(94, 54, 80, .105);
+  border-color: rgba(87, 43, 86, .11);
   box-shadow: var(--ui-shadow);
   padding: 18px;
 }
@@ -537,7 +538,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   background:
     radial-gradient(circle at 92% 14%, rgba(243, 201, 91, .17), transparent 9rem),
     linear-gradient(128deg, var(--deep), var(--plum) 72%, #76506B);
-  box-shadow: 0 12px 30px rgba(63, 34, 54, .16);
+  box-shadow: 0 12px 30px rgba(37, 11, 46, .16);
 }
 .card.hero::after {
   content: "";
