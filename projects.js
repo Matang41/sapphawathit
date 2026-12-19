@@ -21,6 +21,10 @@
   const PLAN = { inst: 'ผ่อนชำระ', later: 'จ่ายภายหลัง', help: 'ครูช่วยบางส่วน' };
   const KIND = { teacher: 'ครู / บุคลากร', alumni: 'ศิษย์เก่า', guest: 'บุคคลทั่วไป' };
   const T = () => A.teacher(), me = () => A.sid();
+  const isoDate = ts => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+  const weekKey = ts => { const d = new Date(ts), day = (d.getDay()+6)%7; d.setDate(d.getDate()-day); d.setHours(0,0,0,0); return isoDate(d.getTime()); };
+  function weeklyDue(p) { const start = Date.parse((p.weeklyStart || A.todayISO()) + 'T00:00:00'); if (!Number.isFinite(start)) return 0; const now = new Date(); now.setHours(0,0,0,0); let end = now.getTime(); if (p.weeklyEnd) end = Math.min(end, Date.parse(p.weeklyEnd + 'T00:00:00')); if (end < start) return 0; return (Math.floor((end-start)/604800000)+1) * (+p.weeklyAmount || 0); }
+  function weeklyTotals(p,s) { const out={}; Object.keys(s.pay||{}).forEach(pk=>pays(s,pk).filter(x=>x.st==='ok').forEach(x=>{const k=x.weekKey||weekKey(x.at||Date.now());out[k]=out[k]||{amount:0,count:0,people:{}};out[k].amount+=+x.amt||0;out[k].count++;out[k].people[pk]=1;})); return out; }
   const cid = () => M.C.club.id;
   /* proj* ไม่อยู่ใน CLUB_ROOTS ของ backend จึงต้องใช้เส้นทางเต็มของชมรม (ขึ้นต้นด้วย /) */
   const CP = () => '/c/' + cid() + '/';
@@ -59,8 +63,9 @@
     return items(p).map(it => { const q = qtyOf(it, r), unit = (+it.price || 0) + (it.sized ? sizeAdd(p, r.size) : 0); return { it, q, unit, sum: q * unit }; }).filter(l => l.q > 0);
   }
   function calc(p, s, pk) {
-    const r = (s.pp || {})[pk] || {}, ls = lines(p, r), gross = ls.reduce((a, l) => a + l.sum, 0), due = r.ex ? 0 : gross;
+    const r = (s.pp || {})[pk] || {}, ls = lines(p, r), gross = ls.reduce((a, l) => a + l.sum, 0); let due = r.ex ? 0 : gross;
     const ps = pays(s, pk), paid = ps.filter(x => x.st === 'ok').reduce((a, x) => a + (+x.amt || 0), 0), pend = ps.filter(x => x.st === 'pending').reduce((a, x) => a + (+x.amt || 0), 0);
+    if (p.kind === 'weekly' && !r.ex) due = weeklyDue(p);
     const left = Math.max(0, Math.round((due - paid) * 100) / 100), conf = !!r.self, out = !!(r.ex && r.ex.why !== 'help');
     const stt = out ? ['ยกเว้น · ' + EX[r.ex.why], 'line'] : r.ex ? ['ครูช่วยออก', 'blue'] : due > 0 && paid >= due ? ['จ่ายครบ', 'ok'] : pend > 0 ? ['รอตรวจสลิป', 'gold'] : paid > 0 ? ['ค้าง ' + money(left), 'gold'] : ['ยังไม่จ่าย', 'bad'];
     return { r, ls, gross, due, paid, pend, left, conf, out, stt, ps };
@@ -81,7 +86,7 @@
 
   /* ---------- เมนู ---------- */
   const pendAll = () => projs().filter(p => p.status === 'open' && can(p, 'pay')).reduce((n, p) => { const s = data(p); return n + Object.keys(s.pay || {}).reduce((a, pk) => a + pays(s, pk).filter(x => x.st === 'pending').length, 0); }, 0);
-  A.NAVS.push({ id: 'proj', label: 'โครงการ / เสื้อ', icon: 'shirt', order: 62, match: ['pj'], show: () => T() || projs().some(p => p.status === 'open' || staff(p)), badge: () => pendAll() });
+  A.NAVS.push({ id: 'proj', label: 'โครงการและการเงิน', icon: 'wallet', order: 62, match: ['pj'], show: () => T() || projs().some(p => p.status === 'open' || staff(p)), badge: () => pendAll() });
   A.TODO.push(() => { const n = pendAll(); return n ? { n, label: 'สลิปรอตรวจในโครงการ', href: '#/proj' } : null; });
   A.HOME.push({ order: 58, html: () => {
     if (T() || !me()) return '';
@@ -103,7 +108,7 @@
       else if (s.ok.pp && me()) { const c = calc(p, s, me()); sub = c.out ? 'ยกเว้น' : c.left > 0 ? 'ค้าง ' + money(c.left) + ' บาท' : 'จ่ายครบแล้ว'; }
       return '<a class="card rowcard" href="#/pj/' + esc(p.id) + '"><div class="grow"><b>' + esc(p.name) + '</b><div class="muted">' + esc(sub || (p.desc || '')) + (p.deadline ? ' · ปิดรับ ' + esc(A.dTH(p.deadline, 'short')) : '') + '</div></div>' + (p.status === 'open' ? chip('เปิดอยู่', 'ok') : chip('ปิดแล้ว', 'line')) + '</a>';
     }).join('') || '<div class="empty">ยังไม่มีโครงการ</div>';
-    return { title: 'โครงการ / เสื้อชมรม', body: b };
+    return { title: 'ระบบโครงการและการจัดเก็บเงิน', body: b };
   };
 
   /* ---------- หน้า: โครงการเดียว ---------- */
@@ -120,7 +125,7 @@
     if (c.out) return b + '<div class="bal" style="font-size:1.4rem">' + esc(EX[c.r.ex.why]) + '</div><div class="hero-sub">' + esc(c.r.ex.note || 'ครูบันทึกไว้แล้ว') + '</div></section>';
     b += '<div class="bal">' + money(c.left) + '</div><div class="hero-sub">บาท ที่ต้องชำระเพิ่ม · ยอดทั้งหมด ' + money(c.due) + ' · จ่ายแล้ว ' + money(c.paid) + (c.pend ? ' · รอตรวจ ' + money(c.pend) : '') + '</div></section>';
     if (p.desc) b += '<div class="note">' + esc(p.desc) + '</div>';
-    b += '<section class="card"><div class="lb">รายการของฉัน</div>' + (c.ls.map(l => '<div class="row"><span class="grow">' + esc(l.it.name) + (l.it.sized ? ' · ไซซ์ ' + esc(c.r.size || 'รอวัดตัว') : '') + ' × ' + l.q + '</span><b>' + money(l.sum) + '</b></div>').join('') || '<div class="muted">ไม่มีรายการ</div>') +
+    b += '<section class="card"><div class="lb">' + (p.kind === 'weekly' ? 'รายละเอียดการเก็บเงิน' : 'รายการของฉัน') + '</div>' + (p.kind === 'weekly' ? '<div class="row"><span class="grow">ค่าบำรุงชมรม</span><b>' + money(p.weeklyAmount) + ' บาท / สัปดาห์</b></div><div class="muted">เริ่มเก็บ ' + esc(A.dTH(p.weeklyStart,'short')) + (p.weeklyEnd ? ' · สิ้นสุด ' + esc(A.dTH(p.weeklyEnd,'short')) : '') + '</div>' : (c.ls.map(l => '<div class="row"><span class="grow">' + esc(l.it.name) + (l.it.sized ? ' · ไซซ์ ' + esc(c.r.size || 'รอวัดตัว') : '') + ' × ' + l.q + '</span><b>' + money(l.sum) + '</b></div>').join('') || '<div class="muted">ไม่มีรายการ</div>')) +
       (items(p).some(i => i.sized) && !c.r.size ? '<div class="muted" style="margin-top:6px">ราคาอาจเพิ่มตามไซซ์ หลังทีมงานวัดตัวแล้ว</div>' : '') + (c.r.ex ? '<div class="note">ครูช่วยออกค่าใช้จ่ายให้ ไม่ต้องจ่าย</div>' : '') + '</section>';
     const sf = fields(p).filter(f => f.who === 'student'), opts = items(p).filter(i => i.extra || !i.req);
     if (sf.length || opts.length) {
@@ -146,7 +151,7 @@
   function staffView(p, s) {
     const ppl = people(p, s), cs = {}; ppl.forEach(x => cs[x.pk] = calc(p, s, x.pk));
     const inn = ppl.filter(x => !cs[x.pk].out), open = p.status === 'open';
-    const tabs = [['sum', 'ภาพรวม'], ['ppl', 'รายชื่อ'], ['ord', 'สรุปสั่งร้าน']].concat(T() ? [['set', 'ตั้งค่า']] : [['me', 'ของฉัน']]);
+    const tabs = [['sum', 'ภาพรวม'], ['ppl', 'รายชื่อ'], ['ord', p.kind === 'weekly' ? 'สรุปรายสัปดาห์' : 'สรุปสั่งร้าน']].concat(T() ? [['set', 'ตั้งค่า']] : [['me', 'ของฉัน']]);
     if (!tabs.some(t => t[0] === P.tab)) P.tab = 'sum';
     let b = '<div class="tabs" role="tablist">' + tabs.map(t => '<button role="tab" aria-selected="' + (P.tab === t[0]) + '" class="' + (P.tab === t[0] ? 'on' : '') + '" data-act="pjTab" data-t="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>';
     if (!open) b += '<div class="note">โครงการปิดแล้ว' + (p.ledgerNo ? ' · ออกใบรับเงินรวมเลขที่ ' + esc(p.ledgerNo) + ' ในบัญชีชมรมแล้ว' : '') + '</div>';
@@ -155,7 +160,7 @@
       const pendN = inn.reduce((a, x) => a + cs[x.pk].ps.filter(y => y.st === 'pending').length, 0), noConf = inn.filter(x => x.mem && !cs[x.pk].conf).length, noSize = items(p).some(i => i.sized) ? inn.filter(x => !cs[x.pk].r.size).length : 0;
       b += '<div class="pj-k"><div><b>' + inn.length + '</b><span>คนในโครงการ</span></div><div><b>' + full + '</b><span>จ่ายครบ</span></div><div><b>' + money(sm('paid')) + '</b><span>เก็บแล้ว (บาท)</span></div><div><b>' + money(sm('left')) + '</b><span>ค้างรวม (บาท)</span></div>' +
         '<div><b>' + pendN + '</b><span>สลิปรอตรวจ</span></div><div><b>' + noConf + '</b><span>ยังไม่ยืนยันตัวเลือก</span></div>' + (items(p).some(i => i.sized) ? '<div><b>' + noSize + '</b><span>ยังไม่มีไซซ์</span></div>' : '') + '</div>';
-      b += '<section class="card"><div class="lb">ราคา</div>' + items(p).map(i => '<div class="row"><span class="grow">' + esc(i.name) + (i.req ? '' : ' (ไม่บังคับ)') + '</span><b>' + money(i.price) + ' บาท</b></div>').join('') +
+      b += '<section class="card"><div class="lb">' + (p.kind === 'weekly' ? 'อัตราเก็บเงิน' : 'ราคา') + '</div>' + (p.kind === 'weekly' ? '<div class="row"><span class="grow">ค่าบำรุงชมรมต่อสัปดาห์</span><b>' + money(p.weeklyAmount) + ' บาท</b></div><div class="muted">เริ่ม ' + esc(A.dTH(p.weeklyStart,'short')) + (p.weeklyEnd ? ' · สิ้นสุด ' + esc(A.dTH(p.weeklyEnd,'short')) : '') + '</div>' : items(p).map(i => '<div class="row"><span class="grow">' + esc(i.name) + (i.req ? '' : ' (ไม่บังคับ)') + '</span><b>' + money(i.price) + ' บาท</b></div>').join('')) +
         (sizes(p).some(z => +z.add) ? '<div class="muted">บวกเพิ่มตามไซซ์: ' + esc(sizes(p).filter(z => +z.add).map(z => z.s + ' +' + z.add).join(' · ')) + '</div>' : '') + (p.desc ? '<div class="muted" style="margin-top:6px">' + esc(p.desc) + '</div>' : '') + '</section>';
       b += '<div class="row wrap" style="margin-bottom:14px">' + (T() && open ? '<button class="btn" data-act="pjRemind" data-p="' + esc(p.id) + '" data-w="conf">' + ic('bell', 18) + 'เตือนคนยังไม่ยืนยัน</button><button class="btn" data-act="pjRemind" data-p="' + esc(p.id) + '" data-w="pay">' + ic('bell', 18) + 'เตือนคนค้างจ่าย</button>' : '') +
         '<button class="btn ghost" data-act="pjExport" data-p="' + esc(p.id) + '" data-w="status">' + ic('down', 18) + 'ส่งออกสถานะการจ่าย</button>' + (T() && open ? '<button class="btn danger" data-act="pjClose" data-p="' + esc(p.id) + '">ปิดโครงการ</button>' : '') + '</div>';
@@ -166,11 +171,11 @@
       b += '<div class="row wrap" style="margin-bottom:10px"><input class="in" style="flex:1 1 100%" id="pjq" placeholder="ค้นหาชื่อ / เลขประจำตัว" value="' + esc(P.q) + '"><select class="in" data-pjf style="max-width:180px">' + opt(F, P.f) + '</select>' + (open && staff(p) ? '<button class="btn" data-act="pjAddX" data-p="' + esc(p.id) + '">' + ic('plus', 18) + 'เพิ่มคนนอก</button>' : '') + '</div>';
       b += '<section class="card" id="pjlist">' + (l.map(x => { const c = cs[x.pk]; return '<button class="txr" data-act="pjPerson" data-p="' + esc(p.id) + '" data-k="' + esc(x.pk) + '"><span class="grow"><b>' + esc(x.name) + '</b><span class="muted">' + esc(x.sub) + (c.r.size ? ' · ไซซ์ ' + c.r.size : '') + (x.mem && !c.out ? (c.conf ? ' · ยืนยันแล้ว' : ' · ยังไม่ยืนยัน') : '') + '</span><span>' + chip(c.stt[0], c.stt[1]) + (c.r.plan ? ' ' + chip(PLAN[c.r.plan.kind], 'plum') : '') + '</span></span><span style="white-space:nowrap;font-weight:600;font-size:.9rem;color:var(--plum)">' + money(c.paid) + '<br><span class="muted" style="font-weight:400">จาก ' + money(c.due) + '</span></span></button>'; }).join('') || '<div class="empty">ไม่พบรายชื่อ</div>') + '</section>';
     } else if (P.tab === 'ord') {
-      const o = order(p, s, inn);
+      if (p.kind === 'weekly') { const wt=weeklyTotals(p,s); const ks=Object.keys(wt).sort().reverse(); b += '<section class="card"><div class="lb">ยอดรับเงินจริงแยกตามสัปดาห์</div>' + (ks.map(k=>'<div class="row"><span class="grow">สัปดาห์เริ่ม '+esc(A.dTH(k,'short'))+' · '+wt[k].count+' รายการ</span><b>'+money(wt[k].amount)+' บาท</b>'+(p.weeklyLedger&&p.weeklyLedger[k]&&p.weeklyLedger[k].ledgerNo?'<span class="chip">ลงบัญชีแล้ว '+esc(p.weeklyLedger[k].ledgerNo)+'</span>':'<button class="btn gold sm" data-act="pjWeekLedger" data-p="'+esc(p.id)+'" data-week="'+esc(k)+'">ลงบัญชีสัปดาห์นี้</button>')+'</div>').join('') || '<div class="muted">ยังไม่มีรายการรับเงินที่ยืนยันแล้ว</div>') + '<div class="muted" style="margin-top:8px">ยอดนี้นับเฉพาะรายการที่ยืนยันรับเงินแล้ว</div></section>'; } else { const o = order(p, s, inn);
       b += '<section class="card"><div class="lb">จำนวนที่ต้องสั่ง</div><div class="tw"><table class="tb"><thead><tr><th>รายการ</th><th>แยกตาม</th><th>จำนวน</th></tr></thead><tbody>' + o.rows.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td><td><b>' + r[2] + '</b></td></tr>').join('') + '</tbody></table></div>' +
         (o.miss ? '<div class="note warn">ยังไม่มีไซซ์ ' + o.miss + ' คน (นับเป็น “ไม่ระบุ”)</div>' : '') + '</section>';
       if (o.names.length) b += '<section class="card"><div class="lb">ข้อความที่ต้องปัก/สกรีน (' + o.names.length + ')</div><div class="muted">' + o.names.map(n => esc(n[1]) + ' — ' + esc(n[2])).join('<br>') + '</div></section>';
-      b += '<button class="btn ghost" data-act="pjExport" data-p="' + esc(p.id) + '" data-w="order">' + ic('down', 18) + 'ส่งออกใบสั่งร้าน</button>';
+      b += '<button class="btn ghost" data-act="pjExport" data-p="' + esc(p.id) + '" data-w="order">' + ic('down', 18) + 'ส่งออกใบสั่งร้าน</button>'; }
     } else if (P.tab === 'me') b += studentView(p, s);
     else b += settingsHTML(p);
     return b;
@@ -197,7 +202,7 @@
   function settingsHTML(p) {
     const st = p.staff || {}, sids = A.activeSids().sort(A.byClass);
     return '<form class="form card" id="pjset" data-p="' + esc(p.id) + '">' + fld('ชื่อโครงการ', '<input class="in" name="name" required value="' + esc(p.name || '') + '">') + fld('รายละเอียด / วิธีโอนเงิน', '<textarea class="in" name="desc" rows="3">' + esc(p.desc || '') + '</textarea>') +
-      '<div class="g3">' + fld('ปิดรับวันที่', '<input class="in" type="date" name="deadline" value="' + esc(p.deadline || '') + '">') + fld('หน่วยวัด', '<select class="in" name="unit">' + opt([['นิ้ว', 'นิ้ว'], ['ซม.', 'ซม.']], p.unit || 'นิ้ว') + '</select>') + fld('เผื่อรอบอก', '<input class="in" name="ease" inputmode="decimal" value="' + esc(p.ease === undefined ? 2 : p.ease) + '">', 'ไซซ์ที่แนะนำ = รอบอกตัว + ค่านี้') + '</div>' +
+      '<div class="g3">' + fld('รูปแบบโครงการ', '<select class="in" name="kind">' + opt([['standard','โครงการทั่วไป / เสื้อ'],['weekly','เก็บเงินรายสัปดาห์']], p.kind || 'standard') + '</select>') + fld('ยอดเก็บต่อสัปดาห์ (บาท)', '<input class="in" name="weeklyAmount" type="number" min="0" step="0.01" value="' + esc(p.weeklyAmount || 0) + '">') + fld('เริ่มเก็บวันที่', '<input class="in" type="date" name="weeklyStart" value="' + esc(p.weeklyStart || A.todayISO()) + '">') + '</div><div class="g3">' + fld('สิ้นสุดการเก็บ (ไม่บังคับ)', '<input class="in" type="date" name="weeklyEnd" value="' + esc(p.weeklyEnd || '') + '">') + fld('ปิดรับวันที่', '<input class="in" type="date" name="deadline" value="' + esc(p.deadline || '') + '">') + fld('หน่วยวัด', '<select class="in" name="unit">' + opt([['นิ้ว','นิ้ว'],['ซม.','ซม.']], p.unit || 'นิ้ว') + '</select>') + fld('เผื่อรอบอก', '<input class="in" name="ease" inputmode="decimal" value="' + esc(p.ease === undefined ? 2 : p.ease) + '">') + '</div>' +
       '<label class="ck" style="display:flex;gap:8px;margin:6px 0 12px"><input type="checkbox" name="selfMeasure"' + (p.selfMeasure ? ' checked' : '') + '>ให้นักเรียนกรอกขนาดตัวเองได้</label>' +
       '<div class="lb">รายการและราคา</div><div class="pj-ed" data-list="it">' + items(p).map(rowItem).join('') + '</div><button type="button" class="btn ghost sm" data-add="it">+ เพิ่มรายการ</button>' +
       '<div class="lb" style="margin-top:14px">ตารางไซซ์ (' + esc(p.unit || 'นิ้ว') + ')</div><div class="muted">ใส่ตามตารางของร้าน · “+บาท” = ราคาเพิ่มของไซซ์นั้น</div><div class="pj-ed" data-list="sz">' + sizes(p).map(rowSize).join('') + '</div><button type="button" class="btn ghost sm" data-add="sz">+ เพิ่มไซซ์</button>' +
@@ -225,8 +230,8 @@
     if (fd.some(x => x.type === 'choice' && !(x.opts || []).length)) return err('ช่องแบบตัวเลือกต้องใส่ตัวเลือกคั่นด้วย ,');
     const staffM = {}; f.querySelectorAll('[data-st]').forEach(c => { if (c.checked) { staffM[c.dataset.s] = staffM[c.dataset.s] || {}; staffM[c.dataset.s][c.dataset.st] = true; } });
     const fv = n => f.elements[n].value.trim();
-    const ch = { name: fv('name'), desc: fv('desc'), deadline: fv('deadline'), unit: fv('unit'), ease: num(fv('ease')), selfMeasure: f.elements.selfMeasure.checked, status: fv('status'), items: it, sizes: sz, fields: fd, staff: staffM };
-    if (!ch.name) return err('ใส่ชื่อโครงการ');
+    const ch = { name: fv('name'), desc: fv('desc'), deadline: fv('deadline'), kind: fv('kind') || 'standard', weeklyAmount: num(fv('weeklyAmount')), weeklyStart: fv('weeklyStart'), weeklyEnd: fv('weeklyEnd'), unit: fv('unit'), ease: num(fv('ease')), selfMeasure: f.elements.selfMeasure.checked, status: fv('status'), items: it, sizes: sz, fields: fd, staff: staffM };
+    if (!ch.name) return err('ใส่ชื่อโครงการ'); if (ch.kind === 'weekly' && (!(ch.weeklyAmount > 0) || !ch.weeklyStart || (ch.weeklyEnd && ch.weeklyEnd < ch.weeklyStart))) return err('กำหนดจำนวนเงินรายสัปดาห์และช่วงวันที่ให้ถูกต้อง');
     A.W(B.update(CP() + 'proj/' + p.id, ch)); A.log('proj.set', '', ch.name); toast('บันทึกการตั้งค่าแล้ว');
   });
   document.addEventListener('input', e => { if (e.target.id === 'pjq') { P.q = e.target.value; const pos = e.target.selectionStart; A.rerender(); const q = $('#pjq'); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) { /* ignore */ } } } });
@@ -244,10 +249,10 @@
   Object.assign(A.ACT, {
     pjTab: d => { P.tab = d.t; A.rerender(); },
     pjNew: async () => {
-      if (!T()) return; const w = modal('<h3>สร้างโครงการ</h3><form class="form">' + fld('ชื่อโครงการ', '<input class="in" id="pn-n" required value="' + esc(TEMPLATE().name) + '">') + fld('เริ่มจากแบบ', '<select class="in" id="pn-t">' + opt([['shirt', 'เสื้อและเข็มที่ระลึก (มีตารางไซซ์ตั้งต้น)'], ['blank', 'โครงการเก็บเงินทั่วไป']], 'shirt') + '</select>') +
+      if (!T()) return; const w = modal('<h3>สร้างโครงการ</h3><form class="form">' + fld('ชื่อโครงการ', '<input class="in" id="pn-n" required value="' + esc(TEMPLATE().name) + '">') + fld('เริ่มจากแบบ', '<select class="in" id="pn-t">' + opt([['shirt', 'โครงการเสื้อและเข็มที่ระลึก'], ['blank', 'โครงการเก็บเงินทั่วไป'], ['weekly', 'โครงการเก็บเงินรายสัปดาห์']], 'shirt') + '</select>') +
         '<div class="muted">สร้างแล้วไปที่แท็บ “ตั้งค่า” เพื่อใส่ราคา แก้ตารางไซซ์ตามร้าน และมอบหมายผู้ช่วย</div><div class="row" style="margin-top:14px"><button type="button" class="btn ghost grow" data-close>ยกเลิก</button><button class="btn gold grow">สร้าง</button></div></form>', { sticky: true });
       $('form', w).addEventListener('submit', e => { e.preventDefault(); const id = 'p' + B.uid().slice(-8), t = $('#pn-t', w).value;
-        const rec = t === 'shirt' ? TEMPLATE() : { status: 'open', unit: 'นิ้ว', ease: 2, items: { a: { name: 'ค่าใช้จ่าย', price: 0, req: true, o: 0 } }, sizes: [], fields: [] };
+        const rec = t === 'shirt' ? TEMPLATE() : t === 'weekly' ? { kind: 'weekly', weeklyAmount: 20, weeklyStart: A.todayISO(), status: 'open', desc: 'เก็บเงินสมาชิกเป็นรายสัปดาห์ ระบบสรุปยอดรับจริงแยกตามสัปดาห์', unit: 'นิ้ว', ease: 2, items: { a: { name: 'เงินบำรุงชมรมรายสัปดาห์', price: 0, req: true, o: 0 } }, sizes: [], fields: [] } : { kind: 'standard', status: 'open', unit: 'นิ้ว', ease: 2, items: { a: { name: 'ค่าใช้จ่าย', price: 0, req: true, o: 0 } }, sizes: [], fields: [] };
         Object.assign(rec, { name: $('#pn-n', w).value.trim() || rec.name, createdAt: Date.now(), by: A.myName() }); A.W(B.set(CP() + 'proj/' + id, rec)); A.log('proj.new', '', rec.name); w.remove(); P.tab = 'set'; location.hash = '#/pj/' + id; });
     },
     pjDel: async d => { const p = pj(d.p); if (!p || !T()) return; const s = data(p); if (Object.keys(s.pay || {}).length) return toast('มีการรับเงินแล้ว ลบไม่ได้ ใช้ “ปิดโครงการ” แทน', 4000);
@@ -274,6 +279,20 @@
       A.log('proj.remind', '', p.name + ' ' + d.w + ' ' + to.length); toast('ส่งเข้าคิวแล้ว ' + to.length + ' คน');
     },
     pjExport: d => exportX(d.p, d.w),
+    pjWeekLedger: async d => {
+      const p=pj(d.p); if(!p||!T()||p.kind!=='weekly') return;
+      if(A.STATUS.online===false) return toast('ต้องออนไลน์จึงจะลงบัญชีได้',4000);
+      const s=data(p), wt=weeklyTotals(p,s)[d.week]; if(!wt||!(wt.amount>0)) return toast('สัปดาห์นี้ยังไม่มียอดรับเงินที่ยืนยันแล้ว');
+      const saved=(p.weeklyLedger||{})[d.week]; if(saved&&saved.ledgerId) return toast('สัปดาห์นี้ลงบัญชีแล้ว '+(saved.ledgerNo||''));
+      if(!await M.confirmBox('ลงบัญชีรายรับประจำสัปดาห์','ยอดรับที่ยืนยันแล้ว <b>'+money(wt.amount)+' บาท</b> จาก '+Object.keys(wt.people).length+' คน จะถูกบันทึกเป็นใบรับเงินหนึ่งใบ','ลงบัญชี',true)) return;
+      try {
+        const y='y/'+A.year(), id='wk'+p.id+'_'+d.week.replace(/-/g,''), old=await B.get(y+'/ledger/'+id);
+        let rec=old;
+        if(!rec){ const no=await B.tx(y+'/counters/in',c=>(c||0)+1); rec={kind:'in',no:'ร.'+String(no).padStart(3,'0')+'/'+A.year(),date:A.todayISO(),amount:Math.round(wt.amount*100)/100,party:'สมาชิกชมรม '+Object.keys(wt.people).length+' คน',title:'เงินเก็บรายสัปดาห์ '+p.name+' · สัปดาห์เริ่ม '+A.dTH(d.week,'short'),cat:'กิจกรรม / โครงการ',at:Date.now(),by:A.by(),status:'approved',approvedBy:A.myName(),approvedAt:Date.now(),note:'สรุปยอดรับเงินจริงจากระบบโครงการ '+p.id+' ประจำสัปดาห์ '+d.week}; await B.direct('set',y+'/ledger/'+id,rec); }
+        await B.direct('set',CP()+'proj/'+p.id+'/weeklyLedger/'+d.week,{ledgerId:id,ledgerNo:rec.no,amount:rec.amount,postedAt:Date.now()});
+        if(A.finPublish) A.finPublish(Object.assign({id},rec)); A.log('proj.weekLedger', '', p.name+' '+d.week+' '+money(rec.amount)); toast('ลงบัญชีรายสัปดาห์แล้ว · '+rec.no); A.rerender();
+      } catch(er){ toast('ลงบัญชีไม่สำเร็จ: '+A.errTH(er),5000); }
+    },
     pjClose: async d => {
       const p = pj(d.p); if (!p || !T()) return; const s = data(p);
       if (A.STATUS.online === false) return toast('ต้องออนไลน์จึงจะปิดโครงการได้', 4000);
@@ -297,7 +316,7 @@
     const mf = fields(p).filter(f => f.who !== 'student'), sf = fields(p).filter(f => f.who === 'student'), sg = suggest(p, c.r.m);
     let h = '<h3>' + esc(x.name) + '</h3><div class="muted">' + esc(x.sub) + ' · ' + chip(c.stt[0], c.stt[1]) + '</div>';
     h += '<div class="pj-k" style="margin-top:10px"><div><b>' + money(c.due) + '</b><span>ยอดที่ต้องจ่าย</span></div><div><b>' + money(c.paid) + '</b><span>จ่ายแล้ว</span></div><div><b>' + money(c.left) + '</b><span>คงค้าง</span></div></div>';
-    h += '<div class="lb">รายการ</div>' + (c.ls.map(l => '<div class="row"><span class="grow">' + esc(l.it.name) + ' × ' + l.q + (l.it.sized ? ' (' + esc(c.r.size || 'ไม่มีไซซ์') + ')' : '') + '</span><b>' + money(l.sum) + '</b></div>').join('') || '<div class="muted">-</div>');
+    h += '<div class="lb">' + (p.kind === 'weekly' ? 'การเรียกเก็บรายสัปดาห์' : 'รายการ') + '</div>' + (p.kind === 'weekly' ? '<div class="row"><span class="grow">ค่าบำรุงชมรม</span><b>' + money(p.weeklyAmount) + ' บาท / สัปดาห์</b></div>' : (c.ls.map(l => '<div class="row"><span class="grow">' + esc(l.it.name) + ' × ' + l.q + (l.it.sized ? ' (' + esc(c.r.size || 'ไม่มีไซซ์') + ')' : '') + '</span><b>' + money(l.sum) + '</b></div>').join('') || '<div class="muted">-</div>'));
     h += '<div class="lb" style="margin-top:10px">ตัวเลือก</div>' + (c.conf ? sf.map(f => '<div class="row"><span class="grow muted">' + esc(f.label) + '</span><b>' + esc((c.r.self.opt || {})[f.id] || '-') + '</b></div>').join('') + '<div class="muted">ยืนยันแล้ว ' + esc(M.thDate(c.r.self.at)) + (c.r.self.by ? ' โดย ' + esc(c.r.self.by) : '') + '</div>' : '<div class="muted">ยังไม่ยืนยัน</div>') +
       ((T() || (pk[0] === 'x' && staff(p))) && open ? '<button class="btn ghost sm" data-act="pjSelf" data-p="' + esc(pid) + '" data-k="' + esc(pk) + '">' + (c.conf ? 'แก้ตัวเลือก (ครู)' : 'กรอกตัวเลือกแทน') + '</button>' : '');
     h += '<div class="lb" style="margin-top:10px">ขนาดตัว (' + esc(p.unit || 'นิ้ว') + ')</div>' + mf.map(f => '<div class="row"><span class="grow muted">' + esc(f.label) + '</span><b>' + esc((c.r.m || {})[f.id] || '-') + '</b></div>').join('') + '<div class="row"><span class="grow muted">ไซซ์</span><b>' + esc(c.r.size || '-') + '</b>' + (sg && sg !== c.r.size ? ' <span class="muted">แนะนำ ' + esc(sg) + '</span>' : '') + '</div>' +
@@ -364,7 +383,7 @@
       if (!(a > 0) || a >= 100000) return er('จำนวนเงินไม่ถูกต้อง'); if (!stf && !f) return er('แนบภาพสลิปก่อน');
       const btn = $('button.gold', w); btn.disabled = true;
       try {
-        const tid = B.uid(), rec = { amt: a, at: Date.now(), by: A.by(), st: stf ? 'ok' : 'pending', method: stf ? $('#py-m', w).value : 'โอนเงิน' }, n = $('#py-n', w).value.trim(); if (n) rec.note = n; if (stf) { rec.vby = A.myName(); rec.vat = Date.now(); }
+        const tid = B.uid(), at = Date.now(), rec = { amt: a, at, weekKey: weekKey(at), by: A.by(), st: stf ? 'ok' : 'pending', method: stf ? $('#py-m', w).value : 'โอนเงิน' }, n = $('#py-n', w).value.trim(); if (n) rec.note = n; if (stf) { rec.vby = A.myName(); rec.vat = Date.now(); }
         if (f) { const img = await M.fileToImage(f, 900, 0.55); await B.direct('set', CP() + 'projslip/' + pid + '/' + pk + '/' + tid, img); rec.slip = true; }
         await B.direct('set', CP() + 'projpay/' + pid + '/' + pk + '/' + tid, rec); A.log('proj.pay', pk, p.name + ' ' + money(a));
         if (!stf && window.PUSH) PUSH.notify('tx', { ref: 'สลิป ' + money(a) + ' บ. · ' + p.name });
