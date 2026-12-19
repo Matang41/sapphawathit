@@ -65,13 +65,21 @@ try {
           bodyWidth: document.body.scrollWidth,
           sideDisplay: getComputedStyle(document.querySelector('.side')).display,
           tabDisplay: getComputedStyle(document.querySelector('.tabbar')).display,
-          title: document.querySelector('.topbar-title h1')?.textContent?.trim() || ''
+          title: document.querySelector('.topbar-title h1')?.textContent?.trim() || '',
+          titleColor: getComputedStyle(document.querySelector('.topbar-title h1')).color,
+          topbarBackgroundImage: getComputedStyle(document.querySelector('.topbar')).backgroundImage
         }));
         if (navState.docWidth > navState.width + 1) {
           throw new Error('Horizontal page overflow on home: ' + JSON.stringify(navState));
         }
         if (device.name === 'desktop' && navState.sideDisplay === 'none') {
           throw new Error('Desktop side navigation is hidden');
+        }
+        if (device.name === 'desktop' && navState.titleColor !== 'rgb(255, 255, 255)') {
+          throw new Error('Desktop topbar title is not white on the plum header: ' + JSON.stringify(navState));
+        }
+        if (device.name === 'desktop' && (!navState.topbarBackgroundImage || navState.topbarBackgroundImage === 'none')) {
+          throw new Error('Desktop topbar plum gradient is missing: ' + JSON.stringify(navState));
         }
         if (device.name !== 'desktop' && navState.tabDisplay === 'none') {
           throw new Error('Mobile/tablet bottom navigation is hidden');
