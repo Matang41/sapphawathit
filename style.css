@@ -1019,8 +1019,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .page[data-page="manage"] .card { border-left: 3px solid rgba(184,141,54,.45); }
 .page[data-page="more"] .more-i { background: linear-gradient(145deg, #FFFDFA, #F8F1E7); }
 
-/* ---------- รุ่น 3.49: shared page-heading typography ---------- */
-/* Keep page titles visibly distinct from body copy across every module. */
+/* ---------- รุ่น 3.51: context-aware heading contrast ----------
+   Light surfaces use deep plum; dark surfaces use white.
+   Fixes the broad v3.49 rules that overrode .lb.light on dark panels. */
 .page h1,
 .page h2,
 .page h3,
@@ -1035,6 +1036,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .page h2 { font-size: clamp(1.18rem, 2vw, 1.45rem); margin-bottom: .5em; }
 .page h3 { font-size: clamp(1.02rem, 1.6vw, 1.18rem); margin-bottom: .45em; }
 .page h4 { font-size: .98rem; margin-bottom: .4em; }
+
+/* Default section labels on ivory/white surfaces. */
 .page .lb {
   color: var(--plum);
   font-family: var(--head);
@@ -1050,20 +1053,33 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   line-height: 1.4;
 }
 .page .home-section-heading .lb { color: var(--plum); }
+
+/* Explicit contrast contract for every dark panel used in the app. */
+.page :is(.card.hero, .tree, .plot, .tile.dark) :is(h1, h2, h3, h4, .lb, .mo-h) {
+  color: #FFFFFF;
+}
+.page .lb.light { color: #FFFFFF; }
+
+/* Gold alert cards are light surfaces, so their headings remain dark. */
+.page .card.alert .lb { color: var(--deep); }
+
+/* Mobile topbar is plum and uses white; desktop topbar is light and uses deep plum. */
 .topbar h1 {
   font-family: var(--head);
   font-weight: 600;
   text-shadow: 0 1px 0 rgba(0, 0, 0, .08);
 }
+@media (max-width: 899px) {
+  .topbar h1 { color: #FFFFFF; }
+}
 @media (min-width: 900px) {
-  .topbar h1 { color: var(--plum); }
+  .topbar h1 { color: var(--deep); }
 }
 @media (max-width: 599px) {
   .page h1 { font-size: 1.35rem; }
   .page h2 { font-size: 1.18rem; }
   .page .lb { font-size: .84rem; }
 }
-
 
 /* ===== v3.50 Sapphawathit export chart theme =====
    Limited to exported poster/A4 member boards and charts. */
