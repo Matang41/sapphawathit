@@ -186,7 +186,7 @@
     const tabs = [['sum', 'ภาพรวม'], ['ppl', 'รายชื่อ'], ['ord', p.kind === 'weekly' ? 'รอบเก็บเงิน' : 'สรุปสั่งร้าน']].concat(T() ? [['set', 'ตั้งค่า']] : [['me', 'ของฉัน']]);
     if (!tabs.some(t => t[0] === P.tab)) P.tab = 'sum';
     let b = '<div class="tabs" role="tablist">' + tabs.map(t => '<button role="tab" aria-selected="' + (P.tab === t[0]) + '" class="' + (P.tab === t[0] ? 'on' : '') + '" data-act="pjTab" data-t="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>';
-    if (p.kind==='weekly' && T() && open) b += '<div class="note '+(weeklyPaused(p)?'warn':'')+'">'+(weeklyPaused(p)?'หยุดเก็บเงินชั่วคราว':'กำลังเปิดรับเงินรายสัปดาห์')+' <button class="btn ghost sm" data-act="pjPause" data-p="'+esc(p.id)+'">เพิ่ม/จัดการช่วงหยุด</button>'+(weeklyPaused(p)?'<button class="btn ghost sm" data-act="pjResume" data-p="'+esc(p.id)+'">กลับมาเก็บเงิน</button>':'')+'</div>';
+    if (p.kind==='weekly' && T() && open) b += '<div class="note '+(weeklyPaused(p)?'warn':'')+'">'+(weeklyPaused(p)?'หยุดเก็บเงินชั่วคราว':'กำลังเปิดรับเงินรายสัปดาห์')+' <button class="btn ghost sm" data-act="pjPause" data-p="'+esc(p.id)+'">เพิ่ม/จัดการช่วงหยุด</button>'+((p.pauseRanges||[]).some(r=>r&&r.from&&!r.to)?'<button class="btn ghost sm" data-act="pjResume" data-p="'+esc(p.id)+'">กลับมาเก็บเงิน</button>':'')+'</div>';
     if (!open) b += '<div class="note">โครงการปิดแล้ว' + (p.ledgerNo ? ' · ออกใบรับเงินรวมเลขที่ ' + esc(p.ledgerNo) + ' ในบัญชีชมรมแล้ว' : '') + '</div>';
     if (P.tab === 'sum') {
       const sm = k => inn.reduce((a, x) => a + cs[x.pk][k], 0), full = inn.filter(x => cs[x.pk].due > 0 && cs[x.pk].left <= 0).length;
