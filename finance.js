@@ -23,11 +23,11 @@
   const txs = () => Object.keys(A.D.ledger || {}).map(id => Object.assign({ id }, A.D.ledger[id])).filter(t => t.no).sort((a, b) => (b.date + b.at).localeCompare(a.date + a.at));
   function summarize(list) {
     const s = { bal: 0, inSum: 0, outSum: 0, months: {}, n: 0, at: Date.now() };
-    list.filter(t => t.status === 'approved' && t.fundType !== 'weekly_savings').forEach(t => { const k = t.date.slice(0, 7), a = +t.amount || 0; s.months[k] = s.months[k] || { in: 0, out: 0 }; if (t.kind === 'in') { s.inSum += a; s.months[k].in += a; } else { s.outSum += a; s.months[k].out += a; } s.n++; });
+    list.filter(t => t.status === 'approved' && t.fundType !== 'weekly_savings' && !(t.title||'').startsWith('เงินเก็บรายสัปดาห์')).forEach(t => { const k = t.date.slice(0, 7), a = +t.amount || 0; s.months[k] = s.months[k] || { in: 0, out: 0 }; if (t.kind === 'in') { s.inSum += a; s.months[k].in += a; } else { s.outSum += a; s.months[k].out += a; } s.n++; });
     ['inSum', 'outSum'].forEach(k => s[k] = Math.round(s[k] * 100) / 100); s.bal = Math.round((s.inSum - s.outSum) * 100) / 100; return s;
   }
   const sum = () => seeAll() ? summarize(txs()) : Object.assign({ bal: 0, inSum: 0, outSum: 0, months: {} }, A.D.finsum || {});
-  function savingsSummary() { const list=txs().filter(t=>t.fundType==='weekly_savings'&&t.status==='approved'); const s={total:0,held:0,transferred:0,combined:0,items:list.length}; list.forEach(t=>{const a=+t.amount||0;s.total+=a;const h=t.fundStatus||'held';if(s[h]!==undefined)s[h]+=a;}); Object.keys(s).filter(k=>k!=='items').forEach(k=>s[k]=Math.round(s[k]*100)/100);return s; }
+  function savingsSummary() { const list=txs().filter(t=>(t.fundType==='weekly_savings'||(t.title||'').startsWith('เงินเก็บรายสัปดาห์'))&&t.status==='approved'); const s={total:0,held:0,transferred:0,combined:0,items:list.length}; list.forEach(t=>{const a=+t.amount||0;s.total+=a;const h=t.fundStatus||'held';if(s[h]!==undefined)s[h]+=a;}); Object.keys(s).filter(k=>k!=='items').forEach(k=>s[k]=Math.round(s[k]*100)/100);return s; }
   /* ครูเขียนสรุปให้สมาชิกอ่าน ทุกครั้งที่สถานะรายการเปลี่ยน */
   function publish(changed) { const list = txs().map(t => changed && t.id === changed.id ? Object.assign({}, t, changed) : t); if (changed && !list.some(t => t.id === changed.id)) list.push(changed); A.W(B.set(Y() + '/finsum', summarize(list))); }
   const moTH = k => A.MONTHS_F[+k.slice(5) - 1] + ' ' + (+k.slice(0, 4) + 543);
