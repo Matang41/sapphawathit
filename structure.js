@@ -71,7 +71,10 @@
   /* Keep the existing mobile shortcuts; the full IA appears in the desktop sidebar and More. */
   const mobileCore = new Set(['home','members','more']);
   A.NAVS.forEach(n => {
-    if (!mobileCore.has(n.id)) { n.tabOnly = true; n.tab = 0; }
+    if (!mobileCore.has(n.id)) {
+      n.tabOnly = true;
+      Object.defineProperty(n, 'tab', { configurable:true, enumerable:true, writable:true, value:0 });
+    }
   });
   const orderBase = 20;
   groups.forEach((g, i) => {
@@ -102,7 +105,7 @@
 
   /* Dedicated photo library is a primary destination, not an item hidden in More. */
   const galleryNav = findNav('gallery');
-  if (galleryNav) { galleryNav.tabOnly = false; galleryNav.tab = 0; }
+  if (galleryNav) { galleryNav.tabOnly = false; galleryNav.tab = 0; galleryNav.order = orderBase + 9; }
   const oldMore = A.V.more;
   A.V.more = function () {
     const cards = groups.map(g => '<a class="more-i" href="#/' + esc(g.id) + '">' + ic(g.icon,26) +
