@@ -54,10 +54,19 @@ try {
         const identityText = await page.locator('.home-hero').innerText();
         const hasTeacherPattern = await page.locator('.home-hero').evaluate(el => el.classList.contains('home-hero-teacher'));
         if (role.name === 'teacher' && !hasTeacherPattern) {
-          throw new Error('Teacher welcome card is missing the Thai ornamental pattern variant');
+          throw new Error('Teacher welcome card is missing its artwork variant');
         }
         if (role.name === 'student' && hasTeacherPattern) {
-          throw new Error('Student welcome card must not inherit the teacher-only pattern variant');
+          throw new Error('Student welcome card must not inherit the teacher-only artwork');
+        }
+        if (role.name === 'teacher') {
+          const overlayImage = await page.locator('.home-hero').evaluate(el => getComputedStyle(el, '::before').backgroundImage);
+          const expectedAsset = device.name === 'mobile'
+            ? 'home-hero-teacher-mobile.webp'
+            : 'home-hero-teacher-desktop.webp';
+          if (!overlayImage.includes(expectedAsset)) {
+            throw new Error('Teacher card is not using the expected responsive overlay: ' + overlayImage);
+          }
         }
         if (role.name === 'teacher' && !identityText.includes('คุณครู')) {
           throw new Error('Teacher demo account did not enter the teacher dashboard');
