@@ -6,6 +6,7 @@ on:
       - ui-refresh-2026
       - main
       - feature/ia-restructure-v3.54
+      - feature/homepage-thai-pattern-v3.55
 
 permissions:
   contents: read

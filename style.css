@@ -785,6 +785,26 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     repeating-linear-gradient(132deg, transparent 0 26px, rgba(255, 255, 255, .025) 27px 28px, transparent 29px 54px);
 }
 .home-hero > * { position: relative; z-index: 1; }
+
+/* Teacher welcome card — Thai ornamental linework, held behind the typography. */
+.home-hero.home-hero-teacher::before {
+  opacity: .72;
+  background-image:
+    linear-gradient(90deg, rgba(39, 15, 49, .08), transparent 48%),
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%20180%22%3E%0A%3Cg%20fill%3D%22none%22%20stroke%3D%22%23E7C66A%22%20stroke-width%3D%221.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20opacity%3D%22.42%22%3E%0A%3Cpath%20d%3D%22M120%2022%20C106%2039%20101%2054%20120%2072%20C139%2054%20134%2039%20120%2022Z%22%2F%3E%0A%3Cpath%20d%3D%22M188%2090%20C171%2076%20156%2071%20138%2090%20C156%20109%20171%20104%20188%2090Z%22%2F%3E%0A%3Cpath%20d%3D%22M120%20158%20C134%20141%20139%20126%20120%20108%20C101%20126%20106%20141%20120%20158Z%22%2F%3E%0A%3Cpath%20d%3D%22M52%2090%20C69%20104%2084%20109%20102%2090%20C84%2071%2069%2076%2052%2090Z%22%2F%3E%0A%3Cpath%20d%3D%22M120%2072%20C103%2072%2093%2080%2086%2090%20C93%20100%20103%20108%20120%20108%20C137%20108%20147%20100%20154%2090%20C147%2080%20137%2072%20120%2072Z%22%2F%3E%0A%3Cpath%20d%3D%22M120%2035%20C112%2048%20112%2059%20120%2072%20C128%2059%20128%2048%20120%2035Z%22%2F%3E%0A%3Cpath%20d%3D%22M175%2090%20C162%2082%20151%2082%20138%2090%20C151%2098%20162%2098%20175%2090Z%22%2F%3E%0A%3Cpath%20d%3D%22M120%20145%20C128%20132%20128%20121%20120%20108%20C112%20121%20112%20132%20120%20145Z%22%2F%3E%0A%3Cpath%20d%3D%22M65%2090%20C78%2098%2089%2098%20102%2090%20C89%2082%2078%2082%2065%2090Z%22%2F%3E%0A%3Cpath%20d%3D%22M21%20151%20C43%20151%2051%20133%2068%20127%20C82%20122%2094%20130%2089%20141%20C85%20151%2072%20151%2070%20143%20C69%20138%2075%20134%2079%20138%22%2F%3E%0A%3Cpath%20d%3D%22M219%2029%20C197%2029%20189%2047%20172%2053%20C158%2058%20146%2050%20151%2039%20C155%2029%20168%2029%20170%2037%20C171%2042%20165%2046%20161%2042%22%2F%3E%0A%3Cpath%20d%3D%22M21%2029%20C41%2029%2049%2044%2060%2056%20C69%2066%2082%2065%2085%2056%20C87%2049%2080%2044%2075%2049%22%2F%3E%0A%3Cpath%20d%3D%22M219%20151%20C199%20151%20191%20136%20180%20124%20C171%20114%20158%20115%20155%20124%20C153%20131%20160%20136%20165%20131%22%2F%3E%0A%3Cpath%20d%3D%22M120%208%20V17%20M120%20163%20V172%20M40%2090%20H49%20M191%2090%20H200%22%2F%3E%0A%3C%2Fg%3E%0A%3Cg%20fill%3D%22%23E7C66A%22%20opacity%3D%22.27%22%3E%0A%3Ccircle%20cx%3D%22120%22%20cy%3D%2290%22%20r%3D%222.3%22%2F%3E%3Ccircle%20cx%3D%22120%22%20cy%3D%2212%22%20r%3D%221.5%22%2F%3E%3Ccircle%20cx%3D%22120%22%20cy%3D%22168%22%20r%3D%221.5%22%2F%3E%0A%3Ccircle%20cx%3D%2244%22%20cy%3D%2290%22%20r%3D%221.5%22%2F%3E%3Ccircle%20cx%3D%22196%22%20cy%3D%2290%22%20r%3D%221.5%22%2F%3E%0A%3C%2Fg%3E%0A%3C%2Fsvg%3E");
+  background-size: 100% 100%, 240px 180px;
+  background-position: center, right center;
+  background-repeat: no-repeat, repeat;
+  -webkit-mask-image: linear-gradient(90deg, transparent 4%, rgba(0,0,0,.32) 33%, #000 100%);
+  mask-image: linear-gradient(90deg, transparent 4%, rgba(0,0,0,.32) 33%, #000 100%);
+}
+.home-hero.home-hero-teacher .home-hero-top,
+.home-hero.home-hero-teacher .home-profile,
+.home-hero.home-hero-teacher .home-hero-foot {
+  position: relative;
+  z-index: 2;
+}
+
 .home-hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
 .home-kicker {
   color: var(--gold);
@@ -967,6 +987,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .page[data-page="chart"] .pill { background: linear-gradient(145deg, #FFFDFA, #F8F0E5); }
 @media (max-width: 599px) {
   .card.hero.home-hero { padding: 15px; }
+  .home-hero.home-hero-teacher::before {
+    opacity: .48;
+    background-size: 100% 100%, 180px 135px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 8%, rgba(0,0,0,.25) 38%, #000 100%);
+    mask-image: linear-gradient(90deg, transparent 8%, rgba(0,0,0,.25) 38%, #000 100%);
+  }
   .home-hero .hero-name { font-size: 1.18rem; }
   .home-motto { font-size: .7rem; }
   .home-music-icon { width: 52px; height: 52px; border-radius: 15px; }
