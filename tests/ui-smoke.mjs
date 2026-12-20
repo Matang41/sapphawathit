@@ -60,12 +60,20 @@ try {
           throw new Error('Student welcome card must not inherit the teacher-only artwork');
         }
         if (role.name === 'teacher') {
+          const assetPath = device.name === 'mobile'
+            ? 'assets/home-hero-teacher-mobile.webp'
+            : 'assets/home-hero-teacher-desktop.webp';
           const overlayImage = await page.locator('.home-hero').evaluate(el => getComputedStyle(el, '::before').backgroundImage);
-          const expectedAsset = device.name === 'mobile'
-            ? 'home-hero-teacher-mobile.webp'
-            : 'home-hero-teacher-desktop.webp';
-          if (!overlayImage.includes(expectedAsset)) {
+          if (!overlayImage.includes(assetPath.split('/').pop())) {
             throw new Error('Teacher card is not using the expected responsive overlay: ' + overlayImage);
+          }
+          const assetResponse = await page.request.get('http://127.0.0.1:4173/' + assetPath);
+          if (!assetResponse.ok()) {
+            throw new Error('Teacher card overlay asset is not available: ' + assetPath + ' (' + assetResponse.status() + ')');
+          }
+          const assetType = assetResponse.headers()['content-type'] || '';
+          if (!assetType.includes('image/webp')) {
+            throw new Error('Teacher card overlay has an unexpected MIME type: ' + assetType);
           }
         }
         if (role.name === 'teacher' && !identityText.includes('คุณครู')) {
