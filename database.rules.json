@@ -704,7 +704,7 @@
           ".read": true,
           ".write": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'ntpwm2541@gmail.com' || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).child($cid).val() == true))",
           "$id": {
-            ".validate": "newData.hasChildren(['title','status','updatedAt']) && newData.child('title').isString() && newData.child('title').val().length <= 160 && newData.child('status').val().matches(/^(published|draft)$/) && newData.child('updatedAt').isNumber() && newData.child('body').isString() && newData.child('body').val().length <= 12000"
+            ".validate": "newData.hasChildren(['title','status','updatedAt','body']) && newData.child('title').isString() && newData.child('title').val().length <= 160 && newData.child('status').val() == 'published' && newData.child('updatedAt').isNumber() && newData.child('body').isString() && newData.child('body').val().length <= 12000"
           }
         },
         "galleryPublic": {
@@ -712,6 +712,13 @@
           ".write": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'ntpwm2541@gmail.com' || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).child($cid).val() == true))",
           "$id": {
             ".validate": "newData.hasChildren(['title','status','updatedAt']) && newData.child('title').isString() && newData.child('title').val().length <= 160 && newData.child('status').val() == 'published' && newData.child('updatedAt').isNumber() && newData.child('description').isString() && newData.child('description').val().length <= 1200"
+          }
+        },
+        "newsDrafts": {
+          ".read": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'ntpwm2541@gmail.com' || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).child($cid).val() == true))",
+          ".write": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'ntpwm2541@gmail.com' || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).child($cid).val() == true))",
+          "$id": {
+            ".validate": "newData.hasChildren(['title','status','updatedAt','body']) && newData.child('title').isString() && newData.child('title').val().length <= 160 && newData.child('status').val() == 'draft' && newData.child('updatedAt').isNumber() && newData.child('body').isString() && newData.child('body').val().length <= 12000"
           }
         }
       }
