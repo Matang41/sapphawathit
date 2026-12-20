@@ -5,6 +5,7 @@ on:
     branches:
       - ui-refresh-2026
       - main
+      - feature/ia-restructure-v3.54
 
 permissions:
   contents: read
