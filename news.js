@@ -24,7 +24,7 @@
     try { const u = new URL(raw); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch (e) { return ''; }
   }
   const external = value => { try { const u = new URL(String(value || '')); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch (e) { return ''; } };
-  const newsMap = () => A.D.newsPublic || {};
+  const newsMap = () => Object.assign({}, A.D.newsPublic || {}, isTeacher() ? (A.D.newsDrafts || {}) : {});
   const galleryMap = () => A.D.galleryPublic || {};
   const newsItems = () => Object.keys(newsMap()).map(id => Object.assign({id}, newsMap()[id] || {}))
     .filter(x => x.id && x.title && x.status === 'published')
@@ -34,6 +34,7 @@
     .sort((a,b) => (b.date || b.updatedAt || 0) - (a.date || a.updatedAt || 0));
 
   A.SUBS.push({ key:'newsPublic', path:() => path('newsPublic') });
+  A.SUBS.push({ key:'newsDrafts', path:() => isTeacher() ? path('newsDrafts') : null });
   A.SUBS.push({ key:'galleryPublic', path:() => path('galleryPublic') });
   A.NAVS.push(
     { id:'newsadmin', label:'จัดการข่าวสาร', icon:'doc', order:91, show:() => isTeacher() },
@@ -84,7 +85,7 @@
       const x = items.find(v => v.id === id);
       if (!x) return { title:'ไม่พบอัลบั้ม', body:'<section class="card"><div class="empty">อัลบั้มนี้อาจถูกถอนเผยแพร่แล้ว</div><a class="btn ghost" href="#/gallery">กลับห้องภาพ</a></section>' };
       const imgs = Array.isArray(x.images) ? x.images : [];
-      return { title:x.title, body:'<section class="card"><div class="row"><div class="grow"><div class="lb">' + esc(x.title) + '</div><div class="muted">' + esc(dateText(x.date || x.updatedAt)) + '</div></div>' + (isTeacher() ? '<button class="btn sm ghost" data-act="galleryEdit" data-id="' + esc(x.id) + '">แก้ไข</button>' : '') + '</div>' +
+      return { title:x.title, body:'<section class="card"><div class="row"><div class="grow"><div class="lb">' + esc(x.title) + '</div><div class="muted">' + esc(dateText(x.date || x.updatedAt)) + '</div></div>' + (isTeacher() ? '<div class="row wrap"><button class="btn sm ghost" data-act="galleryEdit" data-id="' + esc(x.id) + '">แก้ไข</button><button class="btn sm ghost danger" data-act="galleryDelete" data-id="' + esc(x.id) + '">ลบ</button></div>' : '') + '</div>' +
         (x.description ? '<p>' + esc(x.description) + '</p>' : '') + '<div class="nw-photo-grid">' + imgs.map(p => '<figure>' + image(p.url,'nw-photo',p.caption) + (p.caption ? '<figcaption>' + esc(p.caption) + '</figcaption>' : '') + '</figure>').join('') + '</div><a class="btn ghost" href="#/gallery">← กลับห้องภาพ</a></section>' };
     }
     return { title:'ห้องภาพ', body:'<section class="card"><div class="row"><div class="grow"><div class="lb">ภาพกิจกรรมและผลงาน</div><p class="muted">บันทึกความทรงจำและความภาคภูมิใจของชมรม</p></div>' + (isTeacher() ? '<button class="btn gold" data-act="galleryNew">เพิ่มอัลบั้ม</button>' : '') + '</div>' +
@@ -115,7 +116,12 @@
         cover:cover ? driveImage(cover) : '', links, status:$('#nw-status',w).value,
         createdAt:old && old.createdAt || now(), updatedAt:now(), publishedAt:$('#nw-status',w).value==='published' ? (old && old.publishedAt || now()) : null,
         by:A.ME && A.ME.email || '' };
-      try { await A.W(B.set(path('newsPublic') + '/' + (id || uid()), rec)); w.remove(); toast('บันทึกข่าวสารแล้ว'); }
+      try {
+        const key = id || uid(), target = rec.status === 'published' ? 'newsPublic' : 'newsDrafts', other = target === 'newsPublic' ? 'newsDrafts' : 'newsPublic';
+        await B.set(path(target) + '/' + key, rec);
+        await B.remove(path(other) + '/' + key);
+        w.remove(); toast(rec.status === 'published' ? 'เผยแพร่ข่าวแล้ว' : 'บันทึกฉบับร่างแล้ว');
+      }
       catch (err) { toast('บันทึกข่าวไม่สำเร็จ: ' + A.errTH(err),6000); }
     });
   }
@@ -157,7 +163,9 @@
   A.ACT.newsDelete=async d=>{
     if(!isTeacher())return;
     if(!(await M.confirmBox('ลบข่าวสาร','ลบ “'+esc((newsMap()[d.id]||{}).title||'ข่าวนี้')+'” หรือไม่ การลบจะนำข่าวออกจากหน้าเยี่ยมชมด้วย','ลบข่าว',true)))return;
-    await A.W(B.remove(path('newsPublic')+'/'+d.id));toast('ลบข่าวแล้ว');
+    await B.remove(path('newsPublic')+'/'+d.id);
+    await B.remove(path('newsDrafts')+'/'+d.id);
+    toast('ลบข่าวแล้ว');
   };
   A.ACT.galleryNew=()=>galleryForm(null);
   A.ACT.galleryEdit=d=>galleryForm(d.id);
@@ -182,7 +190,7 @@
       const albums=Object.keys(rawGallery||{}).map(id=>Object.assign({id},rawGallery[id]||{})).filter(x=>x.title&&x.status==='published').sort((a,b)=>(b.date||b.updatedAt||0)-(a.date||a.updatedAt||0));
       page('<header class="nw-public-head"><img src="icons/logo-256.png" alt=""><div><b>สรรพวาทิต</b><span>ชมรมดนตรีไทย โรงเรียนสรรพวิทยาคม</span></div></header>'+
         '<section class="nw-public-intro"><div class="nw-public-kicker">SAPPAWATHIT · THAI MUSIC CLUB</div><h1>ข่าวสารและกิจกรรมของชมรม</h1><p>พื้นที่เผยแพร่ข่าวสาร ผลงาน และความเคลื่อนไหวของชมรมสรรพวาทิต</p></section>'+
-        '<section class="card"><div class="lb">ข่าวสารล่าสุด</div>'+(list.length?'<div class="nw-grid">'+list.map(x=>newsCard(x,false)).join(''):'<div class="empty">ยังไม่มีข่าวที่เผยแพร่</div>')+'</div></section>'+
+        '<section class="card"><div class="lb">ข่าวสารล่าสุด</div>'+(list.length?'<div class="nw-grid">'+list.map(x=>newsCard(x,false)).join('')+'</div>':'<div class="empty">ยังไม่มีข่าวที่เผยแพร่</div>')+'</section>' +
         '<section class="card"><div class="lb">ห้องภาพกิจกรรม</div>'+(albums.length?'<div class="nw-gallery-grid">'+albums.map(x=>'<article class="nw-album">'+(image(x.cover||(x.images&&x.images[0]||{}).url,'nw-cover',x.title)||'')+'<span class="nw-album-in"><b>'+esc(x.title)+'</b><small>'+esc(dateText(x.date||x.updatedAt))+'</small>'+(x.description?'<small>'+esc(x.description)+'</small>':'')+'</span><div class="nw-photo-grid">'+(Array.isArray(x.images)?x.images.slice(0,12).map(p=>'<figure>'+image(p.url,'nw-photo',p.caption)+(p.caption?'<figcaption>'+esc(p.caption)+'</figcaption>':'')+'</figure>').join(''):'')+'</div></article>').join(''):'<div class="empty">ยังไม่มีอัลบั้มภาพ</div>')+'</section>'+
         '<section class="card"><div class="row wrap"><a class="btn ghost" href="novel.html">อ่านนิยายภาพสรรพวาทิต</a><a class="btn ghost" href="'+esc(location.pathname)+'">เข้าสู่ระบบสมาชิก</a></div></section>'+
         '<div class="muted" style="text-align:center;padding:12px">สรรพวาทิต · โรงเรียนสรรพวิทยาคม</div>');
