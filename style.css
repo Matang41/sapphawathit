@@ -784,6 +784,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .home-hero > * { position: relative; z-index: 1; }
 
+/* Remove the inherited concentric ornament from the teacher welcome card. */
+.card.hero.home-hero::after { display: none; }
+
 /* Teacher welcome card — use the club's own transparent ornamental artwork. */
 .home-hero.home-hero-teacher::before {
   opacity: .10;
