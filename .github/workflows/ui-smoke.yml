@@ -23,6 +23,13 @@ jobs:
         with:
           node-version: 22
 
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check news.js
+          node --check structure.js
+          node --check tests/ui-smoke.mjs
+
       - name: Install Playwright
         run: |
           npm init -y
