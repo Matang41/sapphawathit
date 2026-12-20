@@ -52,6 +52,13 @@ try {
         await page.locator('.page[data-page="home"]').waitFor({ timeout: 20000 });
 
         const identityText = await page.locator('.home-hero').innerText();
+        const hasTeacherPattern = await page.locator('.home-hero').evaluate(el => el.classList.contains('home-hero-teacher'));
+        if (role.name === 'teacher' && !hasTeacherPattern) {
+          throw new Error('Teacher welcome card is missing the Thai ornamental pattern variant');
+        }
+        if (role.name === 'student' && hasTeacherPattern) {
+          throw new Error('Student welcome card must not inherit the teacher-only pattern variant');
+        }
         if (role.name === 'teacher' && !identityText.includes('คุณครู')) {
           throw new Error('Teacher demo account did not enter the teacher dashboard');
         }
