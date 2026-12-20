@@ -12,7 +12,7 @@
   let MYCLUBS = [];   /* ชมรมที่ผู้ใช้คนนี้เข้าได้ */
   const SHARED = ['prefix', 'first', 'last', 'grade', 'room', 'photo'];   /* ช่องที่ใช้ร่วมกันทุกชมรม (ต้นฉบับอยู่ที่ people/{sid}) */   /* โมดูลอื่นลงทะเบียนเพิ่มผ่าน window.APP */
   const UI = { q: '', type: '', ses: '', grade: '' };
-  const RULES_V = 27;   /* ★ เพิ่มเลขนี้พร้อมกับ rulesProbe ใน database.rules.json ทุกครั้งที่แก้ Rules */
+  const RULES_V = 28;   /* ★ เพิ่มเลขนี้พร้อมกับ rulesProbe ใน database.rules.json ทุกครั้งที่แก้ Rules */
 
   /* ---------- ไอคอน (เส้น) ---------- */
   const ICON = {
@@ -115,6 +115,7 @@
       '<button class="btn gold block lg" data-act="signin">เข้าสู่ระบบด้วยอีเมลโรงเรียน</button>' +
       '<div class="muted" style="margin-top:12px">นักเรียนใช้อีเมล เลขประจำตัว@' + esc(C.auth.domain) + '</div>' +
       (B.mode === 'demo' ? '<div class="note">โหมดสาธิต: ข้อมูลเป็นชื่อสมมติและเก็บในเบราว์เซอร์นี้เท่านั้น</div>' : '') +
+      '<div class="row wrap" style="margin-top:14px"><a class="btn ghost block" href="?visit=1">เยี่ยมชมข่าวสารชมรม</a></div>' +
       '<div class="login-foot">รุ่น ' + esc(C.version) + '</div></div></div>';
   }
   function renderDenied(kind, sid) {
@@ -184,8 +185,7 @@
     return '<span class="sync ok">บันทึกแล้ว</span>';
   }
   function shell(r, title, body, back) {
-    const nav = navItems(); const cur = (nav.find(n => n.id === r.name || (n.match || []).includes(r.name)) || {}).id || 'more';
-    const side = nav.filter(n => !n.tabOnly), tabs = nav.filter(n => n.tab);
+    const nav = navItems(); const side = nav.filter(n => !n.tabOnly), tabs = nav.filter(n => n.tab); const cur = (side.find(n => n.id === r.name || (n.match || []).includes(r.name)) || {}).id || 'more';
     return '<div class="app">' +
       '<aside class="side"><div class="side-brand">' + brand() + '<div><div class="side-name">' + esc(C.club.name) + '</div><div class="side-sub">' + (ME.teacher ? 'ครูที่ปรึกษา' : esc(roleName(roleOf(ME.sid)) || 'สมาชิก')) + '</div></div></div>' +
       (MYCLUBS.length > 1 ? '<button class="swclub" data-act="switchClub">' + ic('swap', 18) + 'สลับชมรม</button>' : '') +

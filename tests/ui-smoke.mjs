@@ -13,8 +13,8 @@ const devices = [
 ];
 
 const roles = [
-  { name: 'teacher', accountIndex: 0, routes: ['members','chart','practice','events','finance','behave','vote','alumni','library','games','griev','manage','more'] },
-  { name: 'student', accountIndex: 1, routes: ['members','chart','practice','events','finance','behave','vote','alumni','library','games','griev','more'] }
+  { name: 'teacher', accountIndex: 0, routes: ['hubAction','hubMission','hubFinance','hubKnowledge','hubAwards','hubCalendar','hubRegistry','hubAlumni','hubLeisure','gallery','hubGovernance','hubSettings','news','newsadmin','members','chart','practice','events','finance','behave','vote','alumni','library','games','griev','manage','more'] },
+  { name: 'student', accountIndex: 1, routes: ['hubAction','hubMission','hubFinance','hubKnowledge','hubAwards','hubCalendar','hubRegistry','hubAlumni','hubLeisure','gallery','hubGovernance','hubSettings','news','members','chart','practice','events','finance','behave','vote','alumni','library','games','griev','more'] }
 ];
 
 const failures = [];
@@ -116,8 +116,17 @@ try {
         }
         console.log('PASS ' + stem + ' (' + device.width + 'x' + device.height + ')');
       } catch (error) {
-        failures.push(stem + ': ' + (error?.stack || error?.message || String(error)));
-        console.error('FAIL ' + stem + ': ' + (error?.message || error));
+        const diagnostic = await page.evaluate(() => ({
+          hash: location.hash,
+          page: document.querySelector('.page')?.dataset.page || null,
+          title: document.querySelector('.topbar-title h1')?.textContent || null,
+          hasHubAction: typeof window.APP?.V?.hubAction,
+          hasNewsAdmin: typeof window.APP?.V?.newsadmin,
+          navIds: (window.APP?.NAVS || []).map(n => n.id),
+          gate: typeof window.APP?.GATE
+        })).catch(e => ({ diagnosticError: e.message }));
+        failures.push(stem + ': ' + (error?.stack || error?.message || String(error)) + '\\nDIAGNOSTIC ' + JSON.stringify(diagnostic) + '\\nPAGE ERRORS ' + pageErrors.join(' | '));
+        console.error('FAIL ' + stem + ': ' + (error?.message || error) + ' DIAG ' + JSON.stringify(diagnostic) + ' PAGE ERRORS ' + pageErrors.join(' | '));
         await page.screenshot({ path: path.join(outDir, stem + '-failure.png'), fullPage: true }).catch(() => {});
       } finally {
         await context.close();

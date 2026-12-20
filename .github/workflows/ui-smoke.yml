@@ -5,6 +5,7 @@ on:
     branches:
       - ui-refresh-2026
       - main
+      - feature/ia-restructure-v3.54
 
 permissions:
   contents: read
@@ -21,6 +22,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check news.js
+          node --check structure.js
+          node --check tests/ui-smoke.mjs
 
       - name: Install Playwright
         run: |
