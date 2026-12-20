@@ -784,19 +784,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .home-hero > * { position: relative; z-index: 1; }
 
-/* Remove the inherited concentric ornament from the teacher welcome card. */
+/* Keep the teacher welcome card clean and intentionally unornamented. */
 .card.hero.home-hero::after { display: none; }
-
-/* Teacher welcome card — use the club's own transparent ornamental artwork. */
-.home-hero.home-hero-teacher::before {
-  opacity: .10;
-  background-image: url("assets/home-hero-teacher-desktop.svg");
-  background-size: 100% 100%;
-  background-position: center;
-  background-repeat: no-repeat;
-  -webkit-mask-image: none;
-  mask-image: none;
-}
+.home-hero.home-hero-teacher::before { content: none; }
 .home-hero.home-hero-teacher .home-hero-top,
 .home-hero.home-hero-teacher .home-profile,
 .home-hero.home-hero-teacher .home-hero-foot {
@@ -986,15 +976,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .page[data-page="chart"] .pill { background: linear-gradient(145deg, #FFFDFA, #F8F0E5); }
 @media (max-width: 599px) {
   .card.hero.home-hero { padding: 15px; }
-  .home-hero.home-hero-teacher::before {
-    opacity: .10;
-    background-image: url("assets/home-hero-teacher-mobile.svg");
-    background-size: 100% 100%;
-    background-position: center;
-    background-repeat: no-repeat;
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
   .home-hero .hero-name { font-size: 1.18rem; }
   .home-motto { font-size: .7rem; }
   .home-music-icon { width: 52px; height: 52px; border-radius: 15px; }
