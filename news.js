@@ -159,7 +159,7 @@
     if (!isTeacher()) { location.hash='#/home'; return null; }
     const all=Object.keys(newsMap()).map(id=>Object.assign({id},newsMap()[id]||{})).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
     return {title:'จัดการข่าวสาร',body:'<section class="card"><div class="row"><div class="grow"><div class="lb">กระดานข่าวสาร</div><div class="muted">ข่าวที่เผยแพร่จะแสดงบนหน้าหลักและหน้าเยี่ยมชม</div></div><button class="btn gold" data-act="newsNew">เพิ่มข่าว</button></div>'+
-      (all.map(x=>'<div class="mrow"><span class="grow"><b>'+esc(x.title)+'</b><span class="muted">'+esc(x.category||'ข่าวสาร')+' · '+(x.status==='published'?'เผยแพร่สาธารณะ':'ฉบับร่าง')+' · '+esc(dateText(x.updatedAt))+'</span></span><span class="mrow-act"><button class="btn sm ghost" data-act="newsEdit" data-id="'+esc(x.id)+'">แก้ไข</button><button class="btn sm ghost danger" data-act="newsDelete" data-id="'+esc(x.id)+'">ลบ</button></span></div>').join('')||'<div class="empty">ยังไม่มีข่าว</div>')+'</section>';
+      (all.map(x=>'<div class="mrow"><span class="grow"><b>'+esc(x.title)+'</b><span class="muted">'+esc(x.category||'ข่าวสาร')+' · '+(x.status==='published'?'เผยแพร่สาธารณะ':'ฉบับร่าง')+' · '+esc(dateText(x.updatedAt))+'</span></span><span class="mrow-act"><button class="btn sm ghost" data-act="newsEdit" data-id="'+esc(x.id)+'">แก้ไข</button><button class="btn sm ghost danger" data-act="newsDelete" data-id="'+esc(x.id)+'">ลบ</button></span></div>').join('')||'<div class="empty">ยังไม่มีข่าว</div>')+'</section>'};
   };
 
   A.ACT.newsNew=()=>newsForm(null);
