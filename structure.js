@@ -16,7 +16,7 @@
     { id:'hubAlumni', title:'ทำเนียบศิษย์เก่าและอดีตกรรมการ', icon:'users', desc:'ประวัติศิษย์เก่าและคณะกรรมการแต่ละรุ่น', routes:['alumni'] },
     { id:'hubLeisure', title:'นันทนาการ', icon:'game', desc:'พื้นที่กิจกรรมผ่อนคลาย เกมฝึกดนตรี และนิยายภาพสรรพวาทิต', routes:['games','novelreader','noveladmin'] },
     { id:'gallery', title:'ห้องภาพ', icon:'cam', desc:'อัลบั้มภาพกิจกรรมและผลงานที่เผยแพร่โดยชมรม', routes:[] },
-    { id:'hubGovernance', title:'การปกครองและดูแลสมาชิก', icon:'shield', desc:'การมีส่วนร่วม ระเบียบ การดูแล และช่องทางคุ้มครองสมาชิก', routes:['vote','griev','court','club','guardian'] },
+    { id:'hubGovernance', title:'การปกครองและดูแลสมาชิก', icon:'lock', desc:'การมีส่วนร่วม ระเบียบ การดูแล และช่องทางคุ้มครองสมาชิก', routes:['vote','griev','court','club','guardian'] },
     { id:'hubSettings', title:'ตั้งค่าและเครื่องมือระบบ', icon:'cog', desc:'การช่วยเหลือ การตั้งค่าส่วนบุคคล และเครื่องมือผู้ดูแล', routes:['manual','about','usage','manage','newsadmin','me'] }
   ];
 
@@ -75,6 +75,7 @@
   });
   const orderBase = 20;
   groups.forEach((g, i) => {
+    if (g.id === 'gallery') return; // gallery is a functional module, not a generic hub
     A.NAVS.push({
       id:g.id, label:g.title, icon:g.icon, order:orderBase + i,
       match:g.routes.slice()
