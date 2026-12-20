@@ -13,8 +13,8 @@ const devices = [
 ];
 
 const roles = [
-  { name: 'teacher', accountIndex: 0, routes: ['members','chart','practice','events','finance','behave','vote','alumni','library','games','griev','manage','more'] },
-  { name: 'student', accountIndex: 1, routes: ['members','chart','practice','events','finance','behave','vote','alumni','library','games','griev','more'] }
+  { name: 'teacher', accountIndex: 0, routes: ['hubAction','hubMission','hubFinance','hubKnowledge','hubAwards','hubCalendar','hubRegistry','hubAlumni','hubLeisure','gallery','hubGovernance','hubSettings','news','newsadmin','members','chart','practice','events','finance','behave','vote','alumni','library','games','griev','manage','more'] },
+  { name: 'student', accountIndex: 1, routes: ['hubAction','hubMission','hubFinance','hubKnowledge','hubAwards','hubCalendar','hubRegistry','hubAlumni','hubLeisure','gallery','hubGovernance','hubSettings','news','members','chart','practice','events','finance','behave','vote','alumni','library','games','griev','more'] }
 ];
 
 const failures = [];
