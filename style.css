@@ -767,8 +767,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border: 1px solid rgba(231, 198, 106, .40);
   border-bottom: 4px solid var(--gold-d);
   background:
-    radial-gradient(circle at 87% 9%, rgba(231, 198, 106, .23), transparent 10rem),
-    radial-gradient(circle at 4% 110%, rgba(154, 98, 72, .22), transparent 13rem),
     linear-gradient(116deg, var(--deep) 0%, var(--plum) 52%, var(--plum) 100%);
   box-shadow: 0 14px 34px rgba(37, 11, 46, .18);
 }
@@ -788,7 +786,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* Teacher welcome card — use the club's own transparent ornamental artwork. */
 .home-hero.home-hero-teacher::before {
-  opacity: .13;
+  opacity: .10;
   background-image: url("assets/home-hero-teacher-desktop.webp");
   background-size: 100% 100%;
   background-position: center;
@@ -986,7 +984,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (max-width: 599px) {
   .card.hero.home-hero { padding: 15px; }
   .home-hero.home-hero-teacher::before {
-    opacity: .13;
+    opacity: .10;
     background-image: url("assets/home-hero-teacher-mobile.webp");
     background-size: 100% 100%;
     background-position: center;
