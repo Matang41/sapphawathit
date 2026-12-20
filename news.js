@@ -52,6 +52,7 @@
       '<h3>' + esc(x.title) + '</h3>' +
       (x.summary ? '<p>' + esc(x.summary) + '</p>' : '') +
       (compact ? '<a class="btn sm ghost" href="#/news/' + esc(x.id) + '">อ่านข่าว</a>' : '<div class="nw-body">' + esc(x.body || '').replace(/\n/g, '<br>') + '</div>' +
+        (Array.isArray(x.images) && x.images.length ? '<div class="nw-photo-grid">' + x.images.map(p => '<figure>' + image(p.url, 'nw-photo', p.caption) + (p.caption ? '<figcaption>' + esc(p.caption) + '</figcaption>' : '') + '</figure>').join('') + '</div>' : '') +
         (x.links && x.links.length ? '<div class="row wrap">' + x.links.map(l => external(l.url) ? '<a class="btn sm ghost" href="' + esc(external(l.url)) + '" target="_blank" rel="noopener">' + esc(l.label || 'เปิดลิงก์ที่เกี่ยวข้อง') + '</a>' : '').join('') + '</div>' : '')) +
       '</div></article>';
   }
@@ -101,6 +102,7 @@
       '<div class="fld"><span>คำโปรย</span><textarea class="in" id="nw-summary" rows="2" maxlength="500">' + esc(old && old.summary || '') + '</textarea></div>' +
       '<div class="fld"><span>เนื้อหาข่าว</span><textarea class="in" id="nw-body" rows="6" maxlength="12000">' + esc(old && old.body || '') + '</textarea></div>' +
       '<div class="fld"><span>ลิงก์ภาพปกจาก Google Drive</span><input class="in" id="nw-cover" type="url" placeholder="https://drive.google.com/file/d/..." value="' + esc(old && old.cover || '') + '"></div>' +
+      '<div class="fld"><span>ภาพประกอบข่าว (หนึ่งภาพต่อบรรทัด: URL | คำบรรยาย)</span><textarea class="in" id="nw-images" rows="4" placeholder="https://drive.google.com/file/d/... | ภาพบรรยากาศกิจกรรม">' + esc((old && old.images || []).map(p => p.url + (p.caption ? ' | ' + p.caption : '')).join('\\n')) + '</textarea></div>' +
       '<div class="fld"><span>ลิงก์ประกอบ (หนึ่งรายการต่อบรรทัด: ชื่อ | URL)</span><textarea class="in" id="nw-links" rows="3">' + esc((old && old.links || []).map(l => (l.label || '') + ' | ' + l.url).join('\n')) + '</textarea></div>' +
       '<div class="fld"><span>การเผยแพร่</span><select class="in" id="nw-status"><option value="published">เผยแพร่สาธารณะ</option><option value="draft">บันทึกเป็นฉบับร่าง</option></select></div>' +
       '<div class="note warn">ข่าวที่เผยแพร่จะมองเห็นได้โดยบุคคลภายนอกด้วย ห้ามใส่ข้อมูลส่วนตัวของนักเรียนหรือภาพที่ยังไม่ได้รับอนุญาต และตรวจสิทธิ์ Google Drive ให้ผู้ชมที่มีลิงก์เปิดดูได้</div>' +
@@ -112,8 +114,10 @@
       if (!title) return toast('กรุณาระบุหัวข้อข่าว');
       if (cover && !driveImage(cover)) return toast('ลิงก์ภาพปกไม่ถูกต้อง');
       const links = $('#nw-links',w).value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(s=>{const p=s.split('|');return {label:(p[0]||'').trim(),url:external((p.slice(1).join('|')||p[0]||'').trim())};}).filter(x=>x.url).slice(0,8);
+      const images = $('#nw-images',w).value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(s=>{const p=s.split('|');return {url:driveImage(p[0]),caption:(p.slice(1).join('|')||'').trim()};}).filter(p=>p.url).slice(0,20);
+      if ($('#nw-images',w).value.trim() && !images.length) return toast('ไม่พบลิงก์ภาพประกอบที่ถูกต้อง');
       const rec = { title, category:$('#nw-cat',w).value, summary:$('#nw-summary',w).value.trim(), body:$('#nw-body',w).value.trim(),
-        cover:cover ? driveImage(cover) : '', links, status:$('#nw-status',w).value,
+        cover:cover ? driveImage(cover) : '', images, links, status:$('#nw-status',w).value,
         createdAt:old && old.createdAt || now(), updatedAt:now(), publishedAt:$('#nw-status',w).value==='published' ? (old && old.publishedAt || now()) : null,
         by:A.ME && A.ME.email || '' };
       try {
