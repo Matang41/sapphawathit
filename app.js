@@ -105,7 +105,7 @@
   };
 
   /* ============ ล็อกอิน ============ */
-  function brand(big) { return '<img class="logo ' + (big ? 'big' : '') + (C.club.round ? ' round' : '') + '" src="' + C.club.logo + '" alt="ตราชมรม' + esc(C.club.name) + '">'; }
+  function brand(big) { return '<img class="logo ' + (big ? 'big' : '') + (C.club.round ? ' round' : '') + '" src="' + (C.club.emblem || C.club.logo) + '" alt="ตราชมรม' + esc(C.club.name) + '">'; }
   function renderLogin(msg) {
     lastHTML = '';
     $('#root').innerHTML = '<div class="login"><div class="login-card">' + brand(true) +
@@ -186,6 +186,7 @@
   }
   function shell(r, title, body, back) {
     const nav = navItems(); const side = nav.filter(n => !n.tabOnly), tabs = nav.filter(n => n.tab); const cur = (side.find(n => n.id === r.name || (n.match || []).includes(r.name)) || {}).id || 'more';
+    const tcur = (tabs.find(n => n.id === r.name || (n.match || []).includes(r.name)) || {}).id || 'more';
     return '<div class="app">' +
       '<aside class="side"><div class="side-brand">' + brand() + '<div><div class="side-name">' + esc(C.club.name) + '</div><div class="side-sub">' + (ME.teacher ? 'ครูที่ปรึกษา' : esc(roleName(roleOf(ME.sid)) || 'สมาชิก')) + '</div></div></div>' +
       (MYCLUBS.length > 1 ? '<button class="swclub" data-act="switchClub">' + ic('swap', 18) + 'สลับชมรม</button>' : '') +
@@ -196,7 +197,7 @@
       (B.mode === 'demo' ? '<div class="demo-bar">โหมดสาธิต · ข้อมูลสมมติ เก็บในเบราว์เซอร์นี้เท่านั้น</div>' : '') +
       (D.rulesOld && ME.teacher ? '<div class="demo-bar bad">Rules ในฐานข้อมูลยังเป็นรุ่นเก่า บางเมนูจะบันทึกไม่ได้ — คัดลอกไฟล์ database.rules.json ไปวางที่ Firebase Console › Realtime Database › Rules แล้วกด Publish</div>' : '') +
       '<main class="page" data-page="' + esc(r.name) + '">' + body + '</main></div>' +
-      '<nav class="tabbar" aria-label="เมนูหลัก">' + tabs.map(n => '<a class="' + ((n.id === 'more' ? !tabs.some(t => t.id === cur) || cur === 'more' : cur === n.id) ? 'on' : '') + '" href="#/' + n.id + '">' + ic(n.icon, 24) + '<span>' + n.label + '</span></a>').join('') + '</nav></div>';
+      '<nav class="tabbar" aria-label="เมนูหลัก">' + tabs.map(n => '<a class="' + (tcur === n.id ? 'on' : '') + '" href="#/' + n.id + '">' + ic(n.icon, 24) + '<span>' + n.label + '</span></a>').join('') + '</nav></div>';
   }
   function render() {
     if (!ME) return;
@@ -247,7 +248,7 @@
     };
     if (!ME.teacher) {
       const m = ms[ME.sid], r = roleOf(ME.sid);
-      b += '<section class="card hero home-hero"><div class="home-hero-top"><div><div class="home-kicker">SAPPAWATHIT · THAI MUSIC CLUB</div><div class="home-caption">พื้นที่เรียนรู้และสืบสานดนตรีไทย</div></div><span class="home-mark">' + brand() + '</span></div>' +
+      b += '<section class="card hero home-hero"><div class="home-hero-top"><div><div class="home-kicker">' + (C._club === 'kt' ? 'THAI FOLK MUSIC CLUB' : 'SAPPAWATHIT · THAI MUSIC CLUB') + '</div><div class="home-caption">พื้นที่เรียนรู้และสืบสานดนตรีไทย</div></div><span class="home-mark">' + brand() + '</span></div>' +
         '<div class="row home-profile">' + avatar(m, 'xl ring') + '<div class="grow"><div class="home-welcome">ยินดีต้อนรับ</div><div class="hero-name">' + esc(fullName(m)) + '</div><div class="hero-sub">' + esc(cls(m) + ' · สมาชิก' + typeName(m.type) + ' · เลขประจำตัว ' + ME.sid) + '</div></div></div>' +
         '<div class="home-hero-foot"><div class="row wrap" style="gap:8px">' + chip(roleName(r) || 'สมาชิก', 'gold') + chip(sesText(m), 'dark') + '</div><span class="home-motto">เรียนรู้ · ฝึกฝน · เติบโตไปด้วยกัน</span></div></section>';
       b += '<section class="card home-skill-card"><div class="home-section-heading"><span class="home-section-icon">' + ic('band', 19) + '</span><div><div class="lb">เส้นทางนักดนตรีของฉัน</div><div class="muted">เครื่องดนตรีและระดับฝีมือ</div></div></div>' +
@@ -257,12 +258,13 @@
         '<div class="row home-profile"><span class="home-music-icon">' + ic('band', 34) + '</span><div class="grow"><div class="home-welcome">ยินดีต้อนรับคุณครู</div><div class="hero-name">' + esc(C.club.name) + '</div><div class="hero-sub">' + esc(C.club.full) + '</div></div></div>' +
         '<div class="home-hero-foot"><span class="home-motto">สืบสาน · สร้างสรรค์ · สู่อนาคต</span><span class="home-year">ปีการศึกษา ' + esc(year()) + '</span></div></section>';
     }
-    b += '<div class="tiles">' +
+    if (ME.teacher) b += '<div class="tiles">' +
       statTile('users', 'สมาชิกปัจจุบัน', act.length, 'เริ่มต้น ' + nType('start') + ' · สามัญ ' + nType('regular') + ' · วิสามัญ ' + nType('special'), '#/members', false) +
       statTile('check', 'กำหนดซ้อมเช้า', act.filter(s => ms[s].am).length, 'คน · รอบเช้า', '#/practice', false) +
       statTile('cal', 'กำหนดซ้อมเย็น', act.filter(s => ms[s].pm).length, 'คน · รอบเย็น', '#/practice', false) +
-      (ME.teacher ? statTile('star', 'รอประเมินฝีมือ', unassessed, 'คน · ตรวจพัฒนาการสมาชิก', '#/members', true) : statTile('users', 'ที่ปรึกษาชมรม', advisors().length, 'ท่าน · ดูแผนผังชมรม', '#/chart', true)) + '</div>';
-    HOME.slice().sort((x, y) => x.order - y.order).forEach(h => { try { b += h.html() || ''; } catch (e) { console.error(e); } });
+      statTile('star', 'รอประเมินฝีมือ', unassessed, 'คน · ตรวจพัฒนาการสมาชิก', '#/members', true) + '</div>';
+    const cards = HOME.slice().sort((x, y) => x.order - y.order).map(h => { try { return { o: h.order, h: h.html() || '' }; } catch (e) { console.error(e); return { o: h.order, h: '' }; } });
+    if (ME.teacher) b += cards.map(c => c.h).join('');
     if (can.edit()) b += '<section class="card home-actions"><div class="home-section-heading"><span class="home-section-icon">' + ic('plus', 19) + '</span><div><div class="lb">เครื่องมือสำหรับผู้ดูแล</div><div class="muted">ทางลัดจัดการทะเบียนสมาชิก</div></div></div><div class="row wrap">' +
       '<button class="btn" data-act="addMember">' + ic('plus', 18) + 'เพิ่มสมาชิก</button><button class="btn ghost" data-act="importMembers">' + ic('up', 18) + 'นำเข้ารายชื่อ</button><button class="btn ghost" data-act="exportMenu">' + ic('down', 18) + 'ส่งออกบอร์ด / รายชื่อ</button><button class="btn ghost" data-act="rosterExport">' + ic('down', 18) + 'รายงานรายชื่อสมาชิก (DOC/PDF)</button></div></section>';
     const noSes = act.filter(s => !ms[s].am && !ms[s].pm);
@@ -271,7 +273,13 @@
     const td = []; TODO.forEach(f => { try { const r = f(); (Array.isArray(r) ? r : [r]).forEach(x => { if (x && (x.n > 0 || x.badge)) td.push(x); }); } catch (e) { console.error(e); } });
     td.sort((x, y) => (y.hot ? 1 : 0) - (x.hot ? 1 : 0));
     const alertHTML = td.length ? '<section class="card alert" aria-label="สิ่งที่ต้องดำเนินการ"><div class="lb">' + ic('bell', 18) + 'ต้องดำเนินการ ' + td.length + ' เรื่อง</div>' + td.map(x => '<a class="todo' + (x.hot ? ' hot' : '') + '" href="' + x.href + '"><b>' + esc(x.badge || x.n) + '</b><span class="grow">' + esc(x.label) + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</span>' + ic('right', 20) + '</a>').join('') + '</section>' : '';
-    return { title: 'หน้าหลัก', body: alertHTML + b };
+    /* การ์ดต้อนรับอยู่บนสุดเสมอ แล้วตามด้วยงานค้าง */
+    const cut = b.indexOf('</section>') + 10, hero = b.slice(0, cut), rest = b.slice(cut);
+    if (ME.teacher) return { title: 'หน้าหลัก', body: hero + alertHTML + rest };
+    /* นักเรียน: ซ้อมวันนี้ · วันนี้ของฉัน · งานค้าง ขึ้นก่อน เรื่องที่เหลือพับไว้ (การ์ดใหม่ที่ไม่ได้ระบุเลขไว้จะไปอยู่ในส่วนที่พับ) */
+    const TOP = [20, 4], MID = [11, 12, 13, 14, 32, 30, 58, 2], pick = l => l.map(o => cards.filter(c => c.o === o).map(c => c.h).join('')).join('');
+    const more = rest + cards.filter(c => !TOP.includes(c.o) && !MID.includes(c.o)).map(c => c.h).join('');
+    return { title: 'หน้าหลัก', body: hero + pick(TOP) + alertHTML + pick(MID) + '<button class="home-more" data-act="homeMore" aria-expanded="' + !!UI.homeMore + '">' + (UI.homeMore ? 'ย่อเรื่องอื่น ๆ' : 'ดูเรื่องอื่น ๆ ของฉัน') + '</button>' + (UI.homeMore ? more : '') };
   }
   function skillLine(sid, inst, editable) {
     const n = lvOf(sid, inst);
@@ -665,6 +673,7 @@
 
   /* ============ ตารางการทำงานของปุ่ม ============ */
   const ACT = {
+    homeMore: () => { UI.homeMore = !UI.homeMore; lastHTML = ''; render(); },
     signin: async () => { try { B.authError = null; await B.signIn({}); } catch (e) { renderLogin(esc(B.authErrorText(e))); } },
     signout: () => B.signOut(),
     retry: () => B.retryFailed(),

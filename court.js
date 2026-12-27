@@ -146,10 +146,10 @@
   const stLabel = x => x.st === 'closed' ? (x.verdict && x.verdict.drop ? 'ถอนฟ้อง' : 'ปิดคดี') : x.st === 'done' ? (x.verdict && x.verdict.g ? 'ผิด · ' + PN[x.verdict.k] : 'ยกฟ้อง') : STEP[SI[x.st]];
   const rel = ms => { const d = ms - Date.now(), h = Math.round(Math.abs(d) / 3600e3); return d < 0 ? 'ถึงเวลาแล้ว' : h < 1 ? 'อีกไม่ถึง 1 ชั่วโมง' : h < 48 ? 'อีก ' + h + ' ชั่วโมง' : 'อีก ' + Math.round(h / 24) + ' วัน'; };
   A.HOME.push({ order: 11, html: () => {
-    if (!T() && !me()) return ''; const L = allCases(), now = Date.now();
+    if (!T() && !me()) return ''; const L = allCases().filter(q => T() || (q.x.who || {})[me()] || q.x.d === me()), now = Date.now();   /* หน้าหลักเห็นเฉพาะผู้เกี่ยวข้องกับคดี (ผู้ฟังเปิดดูได้ที่เมนูศาล) */
     const hz = L.filter(q => q.x.hear && q.x.hear > now - 3600e3 && q.x.st !== 'done' && q.x.st !== 'closed'), vd = L.filter(q => q.x.verdict && q.x.vAt && now - q.x.vAt < 3 * 864e5 && !q.x.verdict.drop);
     if (!hz.length && !vd.length) return '';
-    return '<section class="card" style="border:2px solid #F3C95B">' + hz.map(q => '<div class="lb">📅 นัดอ่านคำพิพากษา</div><a href="#/court/' + esc(q.key) + '" style="display:block"><b>' + esc(caseNo(q.x)) + '</b> · ' + esc(dt(q.x.hear)) + (q.x.place ? ' · ' + esc(q.x.place) : '') + '<div class="muted" style="font-size:.85rem">' + esc(rel(q.x.hear)) + ' · คดีเปิด เข้าฟังได้ทุกคน</div></a>').join('') +
+    return '<section class="card" style="border:2px solid #F3C95B">' + hz.map(q => '<div class="lb">📅 นัดอ่านคำพิพากษา</div><a href="#/court/' + esc(q.key) + '" style="display:block"><b>' + esc(caseNo(q.x)) + '</b> · ' + esc(dt(q.x.hear)) + (q.x.place ? ' · ' + esc(q.x.place) : '') + '<div class="muted" style="font-size:.85rem">' + esc(rel(q.x.hear)) + '</div></a>').join('') +
       vd.map(q => '<div class="lb" style="margin-top:6px">🔨 คำพิพากษา</div><a href="#/court/' + esc(q.key) + '" style="display:block"><b>' + esc(caseNo(q.x)) + '</b> · ' + esc(q.x.verdict.g ? 'มีความผิด · ' + PN[q.x.verdict.k] : 'ยกฟ้อง ไม่มีความผิด') + '</a>').join('') + '</section>'; } });
   A.V.court = function (arg) {
     if (arg) { const q = getCase(arg); if (!q.x) return { title: 'ศาลชมรม', body: '<div class="empty">' + (q.err ? 'ไม่มีสิทธิ์เปิดคดีนี้' : 'กำลังโหลด…') + '</div>', back: '#/court' }; return caseView(q); }

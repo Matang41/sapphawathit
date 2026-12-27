@@ -6,7 +6,7 @@
   const { esc } = M, { ic } = A;
 
   const groups = [
-    { id:'hubAction', title:'Action Center', icon:'bell', desc:'ศูนย์รวมงานค้าง การแจ้งเตือน และข่าวสารของชมรม', routes:['inbox','news'] },
+    { id:'hubAction', title:'งานที่ต้องทำ', icon:'bell', desc:'ศูนย์รวมงานค้าง การแจ้งเตือน และข่าวสารของชมรม', routes:['inbox','news'] },
     { id:'hubMission', title:'ภารกิจของฉัน', icon:'star', desc:'ติดตามภารกิจ ระดับฝีมือ สมุดต่อเพลง และพัฒนาการ', routes:['mis','rep','mskill','behave'] },
     { id:'hubFinance', title:'ระบบการเงิน', icon:'wallet', desc:'บัญชีชมรม โครงการจัดเก็บเงิน และการกระทบยอด', routes:['finance','proj'] },
     { id:'hubKnowledge', title:'คลังความรู้และเครื่องมือ', icon:'book', desc:'คลังความรู้ คลังหน้าทับ โน้ต และเครื่องมือฝึก', routes:['library','nt'] },
@@ -14,7 +14,7 @@
     { id:'hubCalendar', title:'ปฏิทินกลาง', icon:'cal', desc:'ตารางซ้อม กิจกรรม นัดหมาย และเอกสารอนุญาต', routes:['practice','events','bands','consent'] },
     { id:'hubRegistry', title:'แผนกทะเบียนสมาชิก', icon:'users', desc:'ทะเบียนกลาง สมาชิก ใบสมัคร และแผนผังชมรม', routes:['members','chart','people','join'] },
     { id:'hubAlumni', title:'ทำเนียบศิษย์เก่าและอดีตกรรมการ', icon:'users', desc:'ประวัติศิษย์เก่าและคณะกรรมการแต่ละรุ่น', routes:['alumni'] },
-    { id:'hubLeisure', title:'นันทนาการ', icon:'game', desc:'พื้นที่กิจกรรมผ่อนคลาย เกมฝึกดนตรี และนิยายภาพสรรพวาทิต', routes:['games','novelreader'] },
+    { id:'hubLeisure', title:'นันทนาการ', icon:'game', desc:'พื้นที่กิจกรรมผ่อนคลาย เกมฝึกดนตรี และนิยายภาพสรรพวาทิต', routes:['games','novelreader'], sub:['ww'] },
     { id:'gallery', title:'ห้องภาพ', icon:'cam', desc:'อัลบั้มภาพกิจกรรมและผลงานที่เผยแพร่โดยชมรม', routes:[] },
     { id:'hubGovernance', title:'การปกครองและดูแลสมาชิก', icon:'lock', desc:'การมีส่วนร่วม ระเบียบ การดูแล และช่องทางคุ้มครองสมาชิก', routes:['vote','griev','court','club','guardian'] },
     { id:'hubSettings', title:'ตั้งค่าและเครื่องมือระบบ', icon:'cog', desc:'การช่วยเหลือ การตั้งค่าส่วนบุคคล และเครื่องมือผู้ดูแล', routes:['manual','about','usage','manage','newsadmin','noveladmin','me'] }
@@ -70,10 +70,15 @@
 
   /* Keep the existing mobile shortcuts; the full IA appears in the desktop sidebar and More. */
   const mobileCore = new Set(['home','members','more']);
+  const mobileExtra = { practice: 20, games: 30 };   /* แถบล่างมือถือ: หน้าหลัก · การซ้อม · เกม · สมาชิก · เพิ่มเติม */
+  const todoCount = () => { let n = 0; (A.TODO || []).forEach(fn => { try { const x = fn(); (Array.isArray(x) ? x : [x]).forEach(v => { if (v && (v.n > 0 || v.badge)) n++; }); } catch (e) { /* ignore */ } }); return n; };
+  const badgeOf = id => { const n = findNav(id); try { return allowed(id) && n && n.badge ? +n.badge() || 0 : 0; } catch (e) { return 0; } };
+  const groupBadge = g => g.id === 'hubAction' ? todoCount() : g.routes.reduce((s, id) => s + badgeOf(id), 0);
   A.NAVS.forEach(n => {
     if (!mobileCore.has(n.id)) {
       n.tabOnly = true;
-      Object.defineProperty(n, 'tab', { configurable:true, enumerable:true, writable:true, value:0 });
+      Object.defineProperty(n, 'tab', { configurable:true, enumerable:true, writable:true, value: mobileExtra[n.id] ? 1 : 0 });
+      if (mobileExtra[n.id]) n.order = mobileExtra[n.id];
     }
   });
   const orderBase = 20;
@@ -81,7 +86,8 @@
     if (g.id === 'gallery') return; // gallery is a functional module, not a generic hub
     A.NAVS.push({
       id:g.id, label:g.title, icon:g.icon, order:orderBase + i,
-      match:g.routes.slice()
+      match:g.routes.concat(g.sub || [], ...g.routes.map(id => (findNav(id) || {}).match || [])),
+      badge: () => groupBadge(g)
     });
     A.V[g.id] = function () {
       const links = g.routes.filter(allowed).map(id => {
@@ -99,7 +105,7 @@
         extra = '<section class="card"><div class="lb">รายการที่ต้องดำเนินการ</div>' +
           (todo.length ? todo.slice(0,10).map(x=>'<a class="todo" href="' + esc(x.href || '#/inbox') + '"><b>' + esc(x.badge || x.n) + '</b><span class="grow">' + esc(x.label || 'งานที่รอดำเนินการ') + '</span>' + ic('right',18) + '</a>').join('') : '<div class="muted">ขณะนี้ไม่มีรายการค้างที่ต้องดำเนินการ</div>') + '</section>';
       }
-      return { title:g.title, body:'<section class="card"><div class="lb">' + esc(g.title) + '</div><p class="muted">' + esc(g.desc) + '</p><div class="morelist">' + (links || '<div class="empty">ยังไม่มีรายการที่เปิดให้บัญชีนี้ใช้งาน</div>') + '</div></section>' + extra };
+      return { title:g.title, body:'<section class="card"><p class="muted" style="margin-top:0">' + esc(g.desc) + '</p><div class="morelist">' + (links || '<div class="empty">ยังไม่มีรายการที่เปิดให้บัญชีนี้ใช้งาน</div>') + '</div></section>' + extra };
     };
   });
 
@@ -109,7 +115,7 @@
   const oldMore = A.V.more;
   A.V.more = function () {
     const cards = groups.map(g => '<a class="more-i" href="#/' + esc(g.id) + '">' + ic(g.icon,26) +
-      '<span><b>' + esc(g.title) + '</b><small>' + esc(g.desc) + '</small></span>' + ic('right',18) + '</a>').join('');
+      '<span><b>' + esc(g.title) + '</b><small>' + esc(g.desc) + '</small></span>' + (groupBadge(g) ? '<i class="bdg">' + groupBadge(g) + '</i>' : '') + ic('right',18) + '</a>').join('');
     return { title:'เมนูระบบ', body:'<section class="card"><div class="lb">พื้นที่ทำงานของชมรม</div><div class="morelist">' + cards + '</div></section>' };
   };
 

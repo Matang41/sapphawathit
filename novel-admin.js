@@ -470,7 +470,7 @@
     const saved=D.settings&&D.settings.featuredCards;
     if(Array.isArray(saved))return saved.filter(Boolean);
     if(saved&&typeof saved==='object')return Object.values(saved).filter(Boolean);
-    return [{id:'ep1-featured',title:'รักวุ่นวายนายสรรพวาทิต',eyebrow:'เรื่องแรก · SAPPHAWATHIT BL SERIES',subtitle:'EP.1 · เพื่อนสนิท...คิดไม่ซื่อ',description:'เรื่องราวความสัมพันธ์ที่เริ่มต้นจากคำว่าเพื่อน ในบรรยากาศชมรมดนตรีไทยสรรพวาทิต',buttonText:'อ่านเรื่องนี้',episodeId:'',imageId:'ep1',imageFit:'cover',imagePosition:'center',visible:true,order:1}];
+    return [{id:'ep1-featured',title:'รักวุ่นวายนายสรรพวาทิต',eyebrow:'เรื่องแรก · SAPPAWATHIT BL SERIES',subtitle:'EP.1 · เพื่อนสนิท...คิดไม่ซื่อ',description:'เรื่องราวความสัมพันธ์ที่เริ่มต้นจากคำว่าเพื่อน ในบรรยากาศชมรมดนตรีไทยสรรพวาทิต',buttonText:'อ่านเรื่องนี้',episodeId:'',imageId:'ep1',imageFit:'cover',imagePosition:'center',visible:true,order:1}];
   }
   function featuredManager(){
     if(!ready())return;
@@ -529,7 +529,7 @@
       const ratio=$('#nf-ratio',w).value.replace('/',' / '),fit=$('#nf-fit',w).value;
       const x=$('#nf-x',w).value,y=$('#nf-y',w).value;
       $('#nf-x-value',w).textContent=x+'%';$('#nf-y-value',w).textContent=y+'%';
-      preview.innerHTML='<article class="nr-featured nr-feature-card nr-layout-'+layout+' nr-theme-'+theme+' nr-align-'+align+'"><div class="nr-feature-media" style="--nr-feature-ratio:'+ratio+';--nr-feature-fit:'+fit+';--nr-feature-x:'+x+'%;--nr-feature-y:'+y+'%"><img id="nf-preview-photo" src="'+(previewUrl||selectedImage)+'" alt=""></div><div class="nr-featured-copy"><div class="nr-kicker">'+escapeValue($('#nf-eyebrow',w).value||'SAPPHAWATHIT')+'</div>'+(($('#nf-badge',w).value.trim())?'<span class="nr-feature-badge">'+escapeValue($('#nf-badge',w).value)+'</span>':'')+'<h2>'+escapeValue($('#nf-title',w).value||'ชื่อเรื่องแนะนำ')+'</h2><p class="nr-featured-episode">'+escapeValue($('#nf-subtitle',w).value||'ชื่อบท / คำโปรย')+'</p><p class="nr-muted">'+escapeValue($('#nf-description',w).value||'เรื่องย่อของนิยายภาพจะแสดงตรงนี้')+'</p><span class="nr-btn gold">'+escapeValue($('#nf-button',w).value||'อ่านเรื่องนี้')+'</span></div></article>';
+      preview.innerHTML='<article class="nr-featured nr-feature-card nr-layout-'+layout+' nr-theme-'+theme+' nr-align-'+align+'"><div class="nr-feature-media" style="--nr-feature-ratio:'+ratio+';--nr-feature-fit:'+fit+';--nr-feature-x:'+x+'%;--nr-feature-y:'+y+'%"><img id="nf-preview-photo" src="'+(previewUrl||selectedImage)+'" alt=""></div><div class="nr-featured-copy"><div class="nr-kicker">'+escapeValue($('#nf-eyebrow',w).value||'SAPPAWATHIT')+'</div>'+(($('#nf-badge',w).value.trim())?'<span class="nr-feature-badge">'+escapeValue($('#nf-badge',w).value)+'</span>':'')+'<h2>'+escapeValue($('#nf-title',w).value||'ชื่อเรื่องแนะนำ')+'</h2><p class="nr-featured-episode">'+escapeValue($('#nf-subtitle',w).value||'ชื่อบท / คำโปรย')+'</p><p class="nr-muted">'+escapeValue($('#nf-description',w).value||'เรื่องย่อของนิยายภาพจะแสดงตรงนี้')+'</p><span class="nr-btn gold">'+escapeValue($('#nf-button',w).value||'อ่านเรื่องนี้')+'</span></div></article>';
     }
     drawPreview();
     if(old?.imageId&&old.imageId!=='ep1'){
