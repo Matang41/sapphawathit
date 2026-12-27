@@ -571,13 +571,36 @@
   /* ============ บอร์ด / แผนผังสำหรับพิมพ์ ============
      จัดหน้าด้วยการวัดความสูงจริงของเนื้อหา (ไม่ตัดข้อความ) · เลือกแนวตั้ง/แนวนอน · โปสเตอร์หน้าเดียวหรือหลายหน้า A4 */
   const CONTENTS = [['full', 'บอร์ดรวม: โครงสร้างผู้บริหารด้านบน สมาชิกด้านล่าง'], ['chart', 'แผนผังผู้บริหารชมรมอย่างเดียว'], ['all', 'สมาชิกทุกคนแบบการ์ด'], ['am', 'ผู้ซ้อมรอบเช้า'], ['pm', 'ผู้ซ้อมรอบเย็น']];
-  const printHead = (title, sub) => '<div class="rp-head"><img src="' + C.club.logoPrint + '" alt=""><div class="grow"><div class="rp-t">' + esc(title) + '</div><div class="rp-s">' + esc(sub) + '</div></div><img class="sch" src="icons/school-logo.png" alt=""></div>';
+  /* ----- ภาพพื้นตามทรงเสื้อชมรม: หัวม่วงไล่ลงครีม แผงข้างโค้งขอบทอง (วาดด้วย canvas เพื่อให้ PNG/PDF ออกมาตรงกับตัวอย่าง) ----- */
+  const BPAL = () => C._club === 'kt' ? { a: '#0E0D0C', b: '#1F1C19', c: '#3A342D', rgb: '31,28,25', bg: '#F9F6EF', lab: '#1B1917' } : { a: '#33093E', b: '#4A1458', c: '#6B2A78', rgb: '74,20,88', bg: '#FDF5EA', lab: '#4A1458' };
+  function boardArt(w, h, hd, k, land) {
+    const P = BPAL(), q = Math.min(2.5, Math.sqrt(11e6 / (w * h))), c = document.createElement('canvas'); c.width = Math.round(w * q); c.height = Math.round(h * q); const g = c.getContext('2d'); g.scale(q, q);
+    g.fillStyle = P.bg; g.fillRect(0, 0, w, h);
+    let G = g.createLinearGradient(0, 0, 0, hd); G.addColorStop(0, P.a); G.addColorStop(.66, P.b); G.addColorStop(.8, 'rgba(' + P.rgb + ',.62)'); G.addColorStop(1, 'rgba(' + P.rgb + ',0)'); g.fillStyle = G; g.fillRect(0, 0, w, hd);
+    const m = 30 * k, top = land ? 6.4 : 2.7, edge = o => { g.moveTo((top + o) * m, 0); g.bezierCurveTo((top * .55 + o) * m, hd * .36, (.42 + o) * m, hd * .68, (.42 + o) * m, h * .42); g.bezierCurveTo((.42 + o) * m, h * .64, (.55 + o) * m, h * .8, (.8 + o) * m, h * .9); g.bezierCurveTo((1.3 + o) * m, h * .955, (3 + o) * m, h * .985, ((land ? 7 : 5) + o) * m, h); };
+    [0, 1].forEach(r => { g.save(); if (r) { g.translate(w, 0); g.scale(-1, 1); }
+      g.beginPath(); edge(0); g.lineTo(0, h); g.lineTo(0, 0); g.closePath(); G = g.createLinearGradient(0, 0, 0, h); G.addColorStop(0, P.a); G.addColorStop(.45, P.c); G.addColorStop(1, P.a); g.fillStyle = G; g.fill();
+      G = g.createLinearGradient(0, 0, 0, h); [[0, '#F3D08C'], [.2, '#C78E36'], [.5, '#EBC27A'], [.8, '#C78E36'], [1, '#F3D08C']].forEach(x => G.addColorStop(x[0], x[1])); g.strokeStyle = G;
+      g.lineWidth = 5 * k; g.beginPath(); edge(0); g.stroke(); g.lineWidth = 1.3 * k; g.beginPath(); edge(.28); g.stroke(); g.restore(); });
+    return c.toDataURL('image/png');
+  }
+  /* ตราสำหรับพิมพ์: ถอดพื้นม่วงออกจากไฟล์ความละเอียดสูง ให้ตราทองลอยบนพื้นหัวกระดาษ (แก้วทิพย์ใช้ตรากลมเดิม) */
+  let EMB = {};
+  async function printEmblem() {
+    if (C.club.round) return C.club.logoPrint; if (EMB[C._club]) return EMB[C._club];
+    try { const im = new Image(); im.src = C.club.logoPrint; await im.decode(); const n = im.naturalWidth, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, n, n), p = d.data, i0 = 4 * (n * 12 + 12), b = [p[i0], p[i0 + 1], p[i0 + 2]];
+      for (let i = 0; i < p.length; i += 4) { const t = Math.max(0, Math.min(1, (p[i + 1] - b[1] - 14) / 95)); p[i + 3] = Math.round(255 * t); if (t > 0 && t < 1) for (let j = 0; j < 3; j++) p[i + j] = Math.max(0, Math.min(255, Math.round((p[i + j] - b[j] * (1 - t)) / t))); }
+      g.putImageData(d, 0, 0); return (EMB[C._club] = c.toDataURL('image/png')); } catch (e) { return C.club.emblem || C.club.logo; }
+  }
+  const flower = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 100 100"><g fill="#D9A650">' + [45, 135, 225, 315].map(r => '<path transform="rotate(' + r + ' 50 50)" d="M50 44C43 36 45 27 50 20C55 27 57 36 50 44Z"/>').join('') + [0, 90, 180, 270].map(r => '<path transform="rotate(' + r + ' 50 50)" d="M50 44C37 29 40 14 50 2C60 14 63 29 50 44Z"/>').join('') + '</g><circle cx="50" cy="50" r="7" fill="#fff"/><circle cx="50" cy="50" r="4" fill="#D9A650"/></svg>';
+  const FLOWER = 'data:image/svg+xml,' + encodeURIComponent(flower);
+  const printHead = (title, sub, emb) => '<div class="mh"><img class="mh-l' + (C.club.round ? ' round' : '') + '" src="' + emb + '" alt=""><div class="mh-t"><div class="mh-k">' + (C._club === 'kt' ? 'THAI FOLK MUSIC CLUB' : 'SAPPAWATHIT · THAI MUSIC CLUB') + '</div><div class="mh-n">' + esc(title) + '</div><div class="mh-s">' + esc(sub) + '</div></div><img class="mh-sch" src="icons/school-logo.png" alt=""></div>';
   /* การ์ดบุคคล: แสดงข้อมูลสมาชิกจริง และทำเครื่องหมายดาวที่เครื่องดนตรีหลักจากฟิลด์ main */
   function bpCard(m, sid, src, o) {
     o = o || {}; const lv = sid ? topLv(sid) : 0, ins = sid ? insts(m) : [];
     const instHTML = ins.length ? '<div class="bp-i">' + ins.map(i => '<span class="bp-inst' + (m.main === i ? ' primary' : '') + '">' +
       (m.main === i ? '<span class="bp-star" title="เครื่องดนตรีหลัก">★</span> ' : '') + esc(i) + '</span>').join('') + '</div>' : '';
-    return '<div class="bp ' + (o.size || '') + '">' + bigAv(m, src) + '<div class="bp-n">' + esc(m.first ? fullName(m) : m.name) + '</div>' + (o.role ? '<div class="bp-r">' + esc(o.role) + '</div>' : '') +
+    return '<div class="bp ' + (o.size || '') + (o.exec ? ' ex' : '') + '"><div class="bp-band"></div>' + bigAv(m, src) + '<div class="bp-n">' + esc(m.first ? fullName(m) : m.name) + '</div>' + (o.role ? '<div class="bp-r">' + esc(o.role) + '</div>' : '') +
       (sid ? '<div class="bp-c">' + esc(cls(m) + ' · ' + typeName(m.type)) + '</div>' : '') + instHTML + (lv ? '<div class="bp-l">' + esc(lvName(lv)) + '</div>' : '') + '</div>';
   }
   async function boardData(content) {
@@ -587,45 +610,68 @@
     const ph = await printPhotos(exec ? act : sids), blocks = [];
     if (exec) {
       const adv = advisors();
-      if (adv.length) blocks.push({ lab: 'ที่ปรึกษาชมรม', cards: adv.map(a => bpCard(a, '', a.photo, { role: a.position || (a.kind === 'expert' ? 'วิทยากรท้องถิ่น' : 'ครูที่ปรึกษาชมรม'), size: 'lg' })), tier: 1 });
-      const pr = withRole('president'); if (pr.length) blocks.push({ lab: 'ประธานชมรม', cards: pr.map(s => bpCard(ms[s], s, ph[s], { role: 'ประธานชมรม', size: 'lg' })), tier: 1 });
-      const mid = ['vice', 'treasurer', 'secretary'].reduce((a, id) => a.concat(withRole(id).map(s => bpCard(ms[s], s, ph[s], { role: roleName({ role: id }) }))), []); if (mid.length) blocks.push({ lab: 'คณะกรรมการบริหาร', cards: mid, tier: 1 });
-      const reps = [1, 2, 3, 4, 5, 6].map(g => act.find(x => { const r = roleOf(x); return r && r.role === 'rep' && +r.grade === g; })).filter(Boolean); if (reps.length) blocks.push({ lab: 'กรรมการตัวแทนระดับชั้น', cards: reps.map(s => bpCard(ms[s], s, ph[s], { role: 'กรรมการ ม.' + roleOf(s).grade })), tier: 1 });
+      if (adv.length) blocks.push({ lab: 'ที่ปรึกษาชมรม', cards: adv.map(a => bpCard(a, '', a.photo, { role: a.position || (a.kind === 'expert' ? 'วิทยากรท้องถิ่น' : 'ครูที่ปรึกษาชมรม'), size: 'lg', exec: 1 })), tier: 1 });
+      const pr = withRole('president'); if (pr.length) blocks.push({ lab: 'ประธานชมรม', cards: pr.map(s => bpCard(ms[s], s, ph[s], { role: 'ประธานชมรม', size: 'lg', exec: 1 })), tier: 1 });
+      const mid = ['vice', 'treasurer', 'secretary'].reduce((a, id) => a.concat(withRole(id).map(s => bpCard(ms[s], s, ph[s], { role: roleName({ role: id }), exec: 1 }))), []); if (mid.length) blocks.push({ lab: 'คณะกรรมการบริหาร', cards: mid, tier: 1 });
+      const reps = [1, 2, 3, 4, 5, 6].map(g => act.find(x => { const r = roleOf(x); return r && r.role === 'rep' && +r.grade === g; })).filter(Boolean); if (reps.length) blocks.push({ lab: 'กรรมการตัวแทนระดับชั้น', cards: reps.map(s => bpCard(ms[s], s, ph[s], { role: 'กรรมการ ม.' + roleOf(s).grade, exec: 1 })), tier: 1 });
     }
-    if (sids.length) blocks.push({ lab: (content === 'full' ? 'สมาชิกชมรม' : CONTENTS.find(x => x[0] === content)[1]) + ' (' + sids.length + ' คน)', cards: sids.map(s => bpCard(ms[s], s, ph[s], { role: content === 'full' ? '' : roleName(roleOf(s)) })), tier: 0 });
+    if (sids.length) blocks.push({ lab: (content === 'full' || content === 'all' ? 'สมาชิกชมรม' : CONTENTS.find(x => x[0] === content)[1]) + ' (' + sids.length + ' คน)', cards: sids.map(s => bpCard(ms[s], s, ph[s], { role: content === 'full' ? '' : roleName(roleOf(s)) })), tier: 0 });
     const title = content === 'chart' ? 'แผนผังผู้บริหารชมรม' + C.club.name : content === 'full' ? 'ทำเนียบชมรม' + C.club.name : 'ทำเนียบสมาชิกชมรม' + C.club.name;
     return { blocks, title, sub: C.club.full + ' · ปีการศึกษา ' + year() + ' · สมาชิกทั้งหมด ' + act.length + ' คน' };
   }
-  const blockHTML = (b, cont) => '<div class="bx-lab">' + esc(b.lab) + (cont ? ' (ต่อ)' : '') + '</div><div class="' + (b.tier ? 'bx-tier' : 'bx-grid') + '"></div>';
+  const blockHTML = (b, cont) => '<div class="bx-lab"><i></i><span>' + esc(b.lab) + (cont ? ' (ต่อ)' : '') + '</span><i></i></div><div class="' + (b.tier ? 'bx-tier' : 'bx-grid') + '"></div>';
   const stageEl = el => { const w = document.createElement('div'); w.style.cssText = 'position:fixed;left:-30000px;top:0;'; w.appendChild(el); document.body.appendChild(w); return w; };
-  const ready = async el => { if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) { /* ignore */ } } await Promise.all($$('img', el).map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; }))); };
+  const ready = async el => { if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) { /* ignore */ } } await Promise.all($$('img', el).map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+    /* ตัวสร้างภาพไม่รองรับ object-fit: รูปที่ไม่ใช่สี่เหลี่ยมจัตุรัสจึงครอบตัดเองก่อน กันหน้าเบี้ยว */
+    $$('img.rp-ph', el).forEach(i => { const w = i.naturalWidth, h = i.naturalHeight; if (!w || Math.abs(w - h) < 3) return; try { const s = Math.min(w, h), c = document.createElement('canvas'); c.width = c.height = s; c.getContext('2d').drawImage(i, (w - s) / 2, h > w ? (h - s) * .25 : 0, s, s, 0, 0, s, s); i.src = c.toDataURL('image/jpeg', .92); } catch (e) { /* ignore */ } }); };
+  /* ความกว้างการ์ดสมาชิก: แบ่งเต็มบรรทัดพอดี แถวสุดท้ายอยู่กึ่งกลาง */
+  function gridFit(pg, min) {
+    const even = (N, n) => N > n ? Math.ceil(N / Math.ceil(N / n)) : n;   /* เฉลี่ยจำนวนต่อแถว ไม่ให้เหลือการ์ดเดี่ยวแถวสุดท้าย */
+    $$('.bx-grid', pg).forEach(x => { const w = Math.floor(x.getBoundingClientRect().width) - 1, N = x.children.length || 1, n = Math.max(1, Math.floor((w + 10) / (min + 10))), p = even(N, n), cw = Math.floor((w - 10 * (p - 1)) / p * 10) / 10, big = N <= n || p < n;
+      const c = big ? Math.min(cw, min * 1.16) : cw; x.style.setProperty('--cw', c + 'px'); x.style.padding = p < n && N > n ? '0 ' + Math.max(0, (w - p * c - 10 * (p - 1)) / 2 - 1) + 'px' : ''; });
+    $$('.bx-tier', pg).forEach(x => { x.style.padding = ''; const w = x.getBoundingClientRect().width, N = x.children.length, u = N && x.children[0].classList.contains('lg') ? 208 : 172, n = Math.max(1, Math.floor((w + 14) / u)), p = even(N, n); if (N > n && p < n) x.style.padding = '0 ' + ((w - p * u + 14) / 2 - 1) + 'px'; });
+  }
+  /* เส้นโยงลำดับชั้น: วัดจากตำแหน่งจริงของการ์ด */
+  function connect(pg) {
+    $$('.bx-ln', pg).forEach(x => x.remove()); const secs = $$('.bx-sec.bx-t', pg), bx = $('.bx', pg), o = bx.getBoundingClientRect(), add = (l, t, w, h) => { const d = document.createElement('div'); d.className = 'bx-ln'; d.style.cssText = 'left:' + (l - o.left) + 'px;top:' + (t - o.top) + 'px;width:' + w + 'px;height:' + h + 'px'; bx.insertBefore(d, bx.firstChild); };
+    secs.forEach((s, i) => { const cards = $$('.bp', s).map(c => c.getBoundingClientRect()), lab = $('.bx-lab', s).getBoundingClientRect(), mid = lab.left + lab.width / 2; if (!cards.length) return;
+      if (i && s.parentNode === secs[i - 1].parentNode) { const pv = $$('.bp', secs[i - 1]).map(c => c.getBoundingClientRect()), y0 = Math.max(...pv.map(r => r.bottom)); if (lab.top > y0) { const y = y0 + (lab.top - y0) * .35; if (pv.length > 1 && Math.abs(pv[0].top - pv[pv.length - 1].top) < 4) { pv.forEach(r => add(r.left + r.width / 2 - 1, r.bottom, 2, y - r.bottom + 2)); add(pv[0].left + pv[0].width / 2 - 1, y, pv[pv.length - 1].left + pv[pv.length - 1].width / 2 - pv[0].left - pv[0].width / 2 + 2, 2); add(mid - 1, y, 2, lab.top - y + 2); } else add(mid - 1, y0, 2, lab.top - y0 + 2); } } });
+  }
+  const legend = d => d.blocks.some(b => b.cards.some(c => c.includes('bp-star'))) ? '★ เครื่องดนตรีหลัก · ' : '';
   /* โปสเตอร์หน้าเดียว สัดส่วนกระดาษชุด A: ขยายความกว้างของผืนงานจนเนื้อหาทั้งหมดลงพอดี แล้วส่งออกด้วยความละเอียดสูง */
   async function buildPoster(content, land) {
-    const d = await boardData(content), pg = document.createElement('div'); pg.className = 'rp-page poster' + (land ? ' land' : '');
-    pg.innerHTML = printHead(d.title, d.sub) + '<div class="bx">' + d.blocks.map(b => '<div class="bx-sec ' + (b.tier ? 'bx-t' : 'bx-g') + '">' + blockHTML(b).replace('></div>', '>' + b.cards.join('') + '</div>') + '</div>').join('') + '</div><div class="bx-foot"><span class="bp-legend-star">★</span> เครื่องดนตรีหลัก <span class="bp-legend-sep">·</span> ' + esc(C.club.full) + ' · ข้อมูล ณ ' + esc(M.thDate(Date.now())) + '</div>';
-    const st = stageEl(pg); await ready(pg); const R = land ? 1 / Math.SQRT2 : Math.SQRT2; let W = land ? 1123 : 794;
-    for (; W < 7000; W += 40) { pg.style.width = W + 'px'; pg.style.height = 'auto'; if (pg.offsetHeight <= W * R) break; }
-    const H = Math.round(W * R); pg.style.height = H + 'px'; pg.dataset.w = W; pg.dataset.h = H; st.remove();
+    const d = await boardData(content), emb = await printEmblem(), pg = document.createElement('div'), base = land ? 1123 : 794; pg.className = 'rp-page brd poster' + (land ? ' land' : '');
+    pg.innerHTML = '<img class="brd-bg" alt="">' + printHead(d.title, d.sub, emb) + '<div class="bx">' + [1, 0].map(t => { const l = d.blocks.filter(b => !!b.tier === !!t); return l.length ? '<div class="bx-col c' + t + '">' + l.map(b => '<div class="bx-sec ' + (b.tier ? 'bx-t' : 'bx-g') + '">' + blockHTML(b).replace(/><\/div>$/, () => '>' + b.cards.join('') + '</div>') + '</div>').join('') + '</div>' : ''; }).join('') + '</div><div class="brd-ft">' + legend(d) + esc(C.club.full) + ' · ข้อมูล ณ ' + esc(M.thDate(Date.now())) + '</div>';
+    const st = stageEl(pg); await ready(pg); const R = land ? 1 / Math.SQRT2 : Math.SQRT2; const kOf = w => Math.pow(w / base, .82);
+    const c1 = $('.bx-col.c1', pg), c0 = $('.bx-col.c0', pg), ts = c1 ? [...c1.children] : [], rep = ts.length > 2 ? ts[ts.length - 1] : null;
+    /* แบบ 0 เรียงลงมา · แบบ 1 ผังบริหารซ้าย สมาชิกขวา · แบบ 2 เหมือนแบบ 1 แต่กรรมการระดับชั้นอยู่เหนือสมาชิก (เหมาะเมื่อสมาชิกยังไม่มาก) */
+    const fit = split => { pg.classList.toggle('split', !!split); if (rep && c0) { if (split === 2) c0.insertBefore(rep, c0.firstChild); else c1.appendChild(rep); } for (let w = land ? 940 : 660; ; w += 20) { pg.style.width = w + 'px'; pg.style.height = 'auto'; pg.style.setProperty('--k', kOf(w).toFixed(3)); gridFit(pg, 150); if (pg.offsetHeight <= w * R || w > 7000) return w; } };
+    /* แนวนอน: ลองทั้งแบบเรียงลงมา และแบบผังบริหารซ้าย–สมาชิกขวา แล้วใช้แบบที่การ์ดใหญ่กว่า */
+    let W = fit(0); if (land && c1 && c0) { const o = [W, fit(1), rep ? fit(2) : 9e9], b = o.indexOf(Math.min(...o)); W = fit(b); }
+    /* ยังเหลือที่ว่าง: ขยายการ์ดสมาชิกให้ใหญ่ที่สุดเท่าที่ลงได้ */
+    let cs = 1; for (let t = 1.04; t <= 1.6; t += .04) { pg.style.setProperty('--cs', t.toFixed(2)); gridFit(pg, 150 * t); if (pg.offsetHeight > W * R) break; cs = t; } pg.style.setProperty('--cs', cs.toFixed(2)); gridFit(pg, 150 * cs);
+    const H = Math.round(W * R); pg.style.height = H + 'px'; pg.dataset.w = W; pg.dataset.h = H; connect(pg);
+    $('.brd-bg', pg).src = boardArt(W, H, $('.mh', pg).offsetHeight * 1.12, kOf(W), land); await ready(pg); st.remove();
     const root = document.createElement('div'); root.appendChild(pg); return root;
   }
   /* หลายหน้า A4: เติมการ์ดทีละใบ ถ้าล้นหน้าให้ขึ้นหน้าใหม่ */
   async function buildA4(content, land) {
-    const d = await boardData(content), root = document.createElement('div'), st = stageEl(root), pages = [];
-    const newPage = () => { const pg = document.createElement('div'); pg.className = 'rp-page a4b' + (land ? ' land' : ''); pg.innerHTML = printHead(d.title, d.sub) + '<div class="bx"></div><div class="rp-foot"></div>'; root.appendChild(pg); pages.push(pg); return pg; };
-    const over = pg => { const bx = $('.bx', pg); return bx.getBoundingClientRect().bottom > pg.getBoundingClientRect().bottom - 52; };
+    const d = await boardData(content), emb = await printEmblem(), root = document.createElement('div'), st = stageEl(root), pages = [], lg = legend(d), PW = land ? 1123 : 794, PH = land ? 794 : 1123;
+    const newPage = () => { const pg = document.createElement('div'); pg.className = 'rp-page brd a4b' + (land ? ' land' : '') + (pages.length ? ' nx' : ''); pg.style.setProperty('--k', pages.length ? .72 : 1); pg.innerHTML = '<img class="brd-bg" alt="">' + printHead(d.title, d.sub, emb) + '<div class="bx"></div><div class="brd-ft"></div>'; root.appendChild(pg); pages.push(pg); return pg; };
+    const over = pg => $('.bx', pg).getBoundingClientRect().bottom > pg.getBoundingClientRect().bottom - 60;
     let pg = newPage(); await ready(root);
     for (const b of d.blocks) {
       let sec = document.createElement('div'); sec.className = 'bx-sec ' + (b.tier ? 'bx-t' : 'bx-g'); sec.innerHTML = blockHTML(b); $('.bx', pg).appendChild(sec); let box = sec.lastChild, n = 0;
       for (const c of b.cards) {
-        box.insertAdjacentHTML('beforeend', c); await ready(box);
-        if (over(pg) && (n > 0 || $('.bx', pg).children.length > 1)) {
+        box.insertAdjacentHTML('beforeend', c); gridFit(pg, 150); await ready(box);
+        if (over(pg) && (n > 0 || $$('.bx-sec', pg).length > 1)) {
           box.lastChild.remove(); if (!n) sec.remove();
-          pg = newPage(); sec = document.createElement('div'); sec.className = 'bx-sec ' + (b.tier ? 'bx-t' : 'bx-g'); sec.innerHTML = blockHTML(b, n > 0); $('.bx', pg).appendChild(sec); box = sec.lastChild; box.insertAdjacentHTML('beforeend', c); await ready(box);
+          pg = newPage(); sec = document.createElement('div'); sec.className = 'bx-sec ' + (b.tier ? 'bx-t' : 'bx-g'); sec.innerHTML = blockHTML(b, n > 0); $('.bx', pg).appendChild(sec); box = sec.lastChild; box.insertAdjacentHTML('beforeend', c); gridFit(pg, 150); await ready(box);
         }
         n++;
       }
     }
-    pages.forEach((p, i) => { $('.rp-foot', p).textContent = '★ เครื่องดนตรีหลัก · หน้า ' + (i + 1) + ' / ' + pages.length; }); st.remove(); return root;
+    pages.forEach((p, i) => { gridFit(p, 150); connect(p); $('.brd-ft', p).textContent = lg + 'หน้า ' + (i + 1) + ' / ' + pages.length; $('.brd-bg', p).src = boardArt(PW, PH, $('.mh', p).offsetHeight * 1.18, 1, land); }); await ready(root); st.remove(); return root;
   }
   const buildBoard = (content, land, poster) => poster ? buildPoster(content, land) : buildA4(content, land);
   function rosterDocx(sc) {
