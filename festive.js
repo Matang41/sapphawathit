@@ -18,7 +18,7 @@
   const yearTH = () => { const d = NOW(); return d.getFullYear() + 543 + (d.getMonth() === 11 ? 1 : 0); };
 
   function size() { const q = Math.min(2, window.devicePixelRatio || 1); cv.width = innerWidth * q; cv.height = innerHeight * q; g.setTransform(q, 0, 0, q, 0, 0); }
-  function flake(top) { const gold = Math.random() < .22; return { x: Math.random() * innerWidth, y: top ? -20 : Math.random() * innerHeight, r: gold ? 6 + Math.random() * 4 : 2.5 + Math.random() * 6, v: 14 + Math.random() * 24, w: Math.random() * 6.3, s: .4 + Math.random() * .8, a: Math.random() * 6.3, da: (Math.random() - .5) * .8, gold }; }
+  function flake(top) { const gold = Math.random() < (window.FEST.gold ? .85 : .22); return { x: Math.random() * innerWidth, y: top ? -20 : Math.random() * innerHeight, r: gold ? 6 + Math.random() * 4 : 2.5 + Math.random() * 6, v: 14 + Math.random() * 24, w: Math.random() * 6.3, s: .4 + Math.random() * .8, a: Math.random() * 6.3, da: (Math.random() - .5) * .8, gold }; }
   function drawFlake(p) {
     g.save(); g.translate(p.x, p.y); g.rotate(p.a);
     if (p.gold) { g.fillStyle = 'rgba(217,166,80,.8)'; for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(0, -p.r * .15); g.quadraticCurveTo(p.r * .42, -p.r * .6, 0, -p.r); g.quadraticCurveTo(-p.r * .42, -p.r * .6, 0, -p.r * .15); g.fill(); } }
@@ -43,7 +43,7 @@
   setInterval(run, 1500); document.addEventListener('visibilitychange', () => run()); window.addEventListener('hashchange', () => run());
 
   A.ACT.snowMine = () => { try { localStorage.setItem('spw_snow_off', mineOff() ? '0' : '1'); } catch (e) { /* ignore */ } A.rerender(); run(); };
-  A.HOME.push({ order: 1, html: () => season() ? '<section class="card fs-hi"><span aria-hidden="true">✿</span><div class="grow"><b>สวัสดีปีใหม่ ' + yearTH() + '</b><div class="muted">ขอให้เสียงดนตรีอยู่กับทุกคนตลอดปี</div></div><button class="btn sm ghost" data-act="snowMine">' + (mineOff() ? 'เปิดหิมะ' : 'ปิดหิมะ') + '</button></section>' : '' });
-  const st = document.createElement('style'); st.textContent = '.fs-hi{display:flex;align-items:center;gap:12px;padding:12px 14px;border-color:var(--gold-d)}.fs-hi>span{font-size:1.7rem;line-height:1;color:var(--gold-d)}.fs-hi b{color:var(--plum)}'; document.head.appendChild(st);
+  A.HOME.push({ order: 1, html: () => season() ? '<section class="card fs-hi"><button class="fs-fl" data-act="egg" data-id="home" aria-label="ดอกไม้ทอง">✿</button><div class="grow"><b>สวัสดีปีใหม่ ' + yearTH() + '</b><div class="muted">ขอให้เสียงดนตรีอยู่กับทุกคนตลอดปี</div></div><button class="btn sm ghost" data-act="snowMine">' + (mineOff() ? 'เปิดหิมะ' : 'ปิดหิมะ') + '</button>' + (window.FEST.extra ? window.FEST.extra() : '') + '</section>' : '' });
+  const st = document.createElement('style'); st.textContent = '.fs-hi{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 14px;border-color:var(--gold-d)}.fs-fl{border:0;background:none;padding:4px 6px;cursor:pointer;font-size:1.9rem;line-height:1;color:var(--gold-d)}.fs-hi b{color:var(--plum)}'; document.head.appendChild(st);
   window.FEST = { burst, setCfg: c => { CFG = c || {}; run(); }, season, inSeason };
 })();
