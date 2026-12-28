@@ -789,6 +789,9 @@
       },
       "v28": {
         ".read": true
+      },
+      "v29": {
+        ".read": true
       }
     },
     "config": {
@@ -936,6 +939,55 @@
         },
         "hs": {
           ".read": "(auth != null && root.child('ww').child($code).child('meta').child('h').val() == auth.token.email)"
+        }
+      }
+    },
+    "gift": {
+      ".read": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'ntpwm2541@gmail.com' || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).exists())) || ((auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@sappha.ac.th')) && (root.child('c').child('spw').child('members').child(auth.token.email.replace('@sappha.ac.th', '')).child('status').val() == 'active' || root.child('c').child('kt').child('members').child(auth.token.email.replace('@sappha.ac.th', '')).child('status').val() == 'active'))",
+      ".write": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'ntpwm2541@gmail.com' || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).exists()))",
+      "p": {
+        "$p": {
+          ".write": "((auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@sappha.ac.th')) && (root.child('c').child('spw').child('members').child(auth.token.email.replace('@sappha.ac.th', '')).child('status').val() == 'active' || root.child('c').child('kt').child('members').child(auth.token.email.replace('@sappha.ac.th', '')).child('status').val() == 'active')) && auth.token.email.replace('@sappha.ac.th', '') == $p && root.child('gift').child('meta').child('st').val() == 'reg' && (newData.exists() || !root.child('gift').child('box').child($p).exists())",
+          ".validate": "newData.hasChildren(['n', 'k', 'at']) && ((auth != null && auth.token.email_verified == true && (auth.token.email == 'ntpwm2541@gmail.com' || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).exists())) || newData.child('k').val() == 's')",
+          "n": {
+            ".validate": "newData.isString() && newData.val().length <= 120"
+          },
+          "k": {
+            ".validate": "newData.val().matches(/^[stxg]$/)"
+          },
+          "c": {
+            ".validate": "newData.isString() && newData.val().length <= 10"
+          },
+          "px": {
+            ".validate": "newData.isString() && newData.val().length <= 60"
+          },
+          "ab": {
+            ".validate": "newData.isBoolean()"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "$o": {
+            ".validate": "false"
+          }
+        }
+      },
+      "here": {
+        "$p": {
+          ".write": "((auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@sappha.ac.th')) && (root.child('c').child('spw').child('members').child(auth.token.email.replace('@sappha.ac.th', '')).child('status').val() == 'active' || root.child('c').child('kt').child('members').child(auth.token.email.replace('@sappha.ac.th', '')).child('status').val() == 'active')) && auth.token.email.replace('@sappha.ac.th', '') == $p",
+          ".validate": "newData.val() == true"
+        }
+      },
+      "tap": {
+        "$p": {
+          ".write": "((auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@sappha.ac.th')) && (root.child('c').child('spw').child('members').child(auth.token.email.replace('@sappha.ac.th', '')).child('status').val() == 'active' || root.child('c').child('kt').child('members').child(auth.token.email.replace('@sappha.ac.th', '')).child('status').val() == 'active')) && auth.token.email.replace('@sappha.ac.th', '') == $p && (root.child('gift').child('meta').child('st').val() == 'count' || root.child('gift').child('meta').child('st').val() == 'done')",
+          ".validate": "newData.val() == true"
+        }
+      },
+      "got": {
+        "$p": {
+          ".write": "((auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@sappha.ac.th')) && (root.child('c').child('spw').child('members').child(auth.token.email.replace('@sappha.ac.th', '')).child('status').val() == 'active' || root.child('c').child('kt').child('members').child(auth.token.email.replace('@sappha.ac.th', '')).child('status').val() == 'active')) && auth.token.email.replace('@sappha.ac.th', '') == $p && root.child('gift').child('res').child($p).exists()",
+          ".validate": "newData.val() == true"
         }
       }
     }

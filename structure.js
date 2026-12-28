@@ -14,7 +14,7 @@
     { id:'hubCalendar', title:'ปฏิทินกลาง', icon:'cal', desc:'ตารางซ้อม กิจกรรม นัดหมาย และเอกสารอนุญาต', routes:['practice','events','bands','consent'] },
     { id:'hubRegistry', title:'แผนกทะเบียนสมาชิก', icon:'users', desc:'ทะเบียนกลาง สมาชิก ใบสมัคร และแผนผังชมรม', routes:['members','chart','people','join'] },
     { id:'hubAlumni', title:'ทำเนียบศิษย์เก่าและอดีตกรรมการ', icon:'users', desc:'ประวัติศิษย์เก่าและคณะกรรมการแต่ละรุ่น', routes:['alumni'] },
-    { id:'hubLeisure', title:'นันทนาการ', icon:'game', desc:'พื้นที่กิจกรรมผ่อนคลาย เกมฝึกดนตรี และนิยายภาพสรรพวาทิต', routes:['games','novelreader'], sub:['ww'] },
+    { id:'hubLeisure', title:'นันทนาการ', icon:'game', desc:'พื้นที่กิจกรรมผ่อนคลาย เกมฝึกดนตรี และนิยายภาพสรรพวาทิต', routes:['gift','games','novelreader'], sub:['ww'] },
     { id:'gallery', title:'ห้องภาพ', icon:'cam', desc:'อัลบั้มภาพกิจกรรมและผลงานที่เผยแพร่โดยชมรม', routes:[] },
     { id:'hubGovernance', title:'การปกครองและดูแลสมาชิก', icon:'lock', desc:'การมีส่วนร่วม ระเบียบ การดูแล และช่องทางคุ้มครองสมาชิก', routes:['vote','griev','court','club','guardian'] },
     { id:'hubSettings', title:'ตั้งค่าและเครื่องมือระบบ', icon:'cog', desc:'การช่วยเหลือ การตั้งค่าส่วนบุคคล และเครื่องมือผู้ดูแล', routes:['manual','about','usage','manage','newsadmin','noveladmin','me'] }
@@ -54,6 +54,7 @@
     alumni:'ศิษย์เก่าและอดีตกรรมการ',
     games:'เข้าเล่นเกมฝึกดนตรีและดูผลการเล่น',
     novelreader:'เปิดห้องอ่านนิยายภาพ',
+    gift:'ลงทะเบียนของขวัญ จับพร้อมกัน และดูผล',
     noveladmin:'จัดการตอนและการเผยแพร่นิยายภาพ',
     vote:'ร่วมลงคะแนนและแสดงความคิดเห็น',
     griev:'แจ้งปัญหาส่วนตัวถึงครูที่ปรึกษา',

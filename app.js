@@ -12,7 +12,7 @@
   let MYCLUBS = [];   /* ชมรมที่ผู้ใช้คนนี้เข้าได้ */
   const SHARED = ['prefix', 'first', 'last', 'grade', 'room', 'photo'];   /* ช่องที่ใช้ร่วมกันทุกชมรม (ต้นฉบับอยู่ที่ people/{sid}) */   /* โมดูลอื่นลงทะเบียนเพิ่มผ่าน window.APP */
   const UI = { q: '', type: '', ses: '', grade: '' };
-  const RULES_V = 28;   /* ★ เพิ่มเลขนี้พร้อมกับ rulesProbe ใน database.rules.json ทุกครั้งที่แก้ Rules */
+  const RULES_V = 29;   /* ★ เพิ่มเลขนี้พร้อมกับ rulesProbe ใน database.rules.json ทุกครั้งที่แก้ Rules */
 
   /* ---------- ไอคอน (เส้น) ---------- */
   const ICON = {
@@ -277,7 +277,7 @@
     const cut = b.indexOf('</section>') + 10, hero = b.slice(0, cut), rest = b.slice(cut);
     if (ME.teacher) return { title: 'หน้าหลัก', body: hero + alertHTML + rest };
     /* นักเรียน: ซ้อมวันนี้ · วันนี้ของฉัน · งานค้าง ขึ้นก่อน เรื่องที่เหลือพับไว้ (การ์ดใหม่ที่ไม่ได้ระบุเลขไว้จะไปอยู่ในส่วนที่พับ) */
-    const TOP = [20, 4], MID = [11, 12, 13, 14, 32, 30, 58, 2], pick = l => l.map(o => cards.filter(c => c.o === o).map(c => c.h).join('')).join('');
+    const TOP = [1, 20, 4], MID = [11, 12, 13, 14, 32, 30, 58, 2], pick = l => l.map(o => cards.filter(c => c.o === o).map(c => c.h).join('')).join('');
     const more = rest + cards.filter(c => !TOP.includes(c.o) && !MID.includes(c.o)).map(c => c.h).join('');
     return { title: 'หน้าหลัก', body: hero + pick(TOP) + alertHTML + pick(MID) + '<button class="home-more" data-act="homeMore" aria-expanded="' + !!UI.homeMore + '">' + (UI.homeMore ? 'ย่อเรื่องอื่น ๆ' : 'ดูเรื่องอื่น ๆ ของฉัน') + '</button>' + (UI.homeMore ? more : '') };
   }
