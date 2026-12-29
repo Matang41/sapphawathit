@@ -1,5 +1,5 @@
 /* ============================================================
-   carol.js — รุ่น 3.60: เพลงเทศกาลด้วยเสียงเครื่องดนตรีไทยของชมรม · เสียงประกอบตอนจับของขวัญ · กระดิ่งทอง 6 ใบ
+   carol.js — รุ่น 3.61: เพลงเทศกาลด้วยเสียงเครื่องดนตรีไทยของชมรม · เสียงประกอบตอนจับของขวัญ · กระดิ่งทอง 6 ใบ
    - ใช้เสียงจากห้องดนตรีของชมรม (games/thaisound*.js, thaiinst.js) โหลดเมื่อกดเล่นครั้งแรกเท่านั้น
    - ทำนองเทศกาลเป็นเพลงเก่าที่หมดลิขสิทธิ์แล้ว ส่วนเสียงประกอบแต่งขึ้นใหม่ · โน้ต i: 3 = ด … 10 = ดํ
    - ทั้งหมดแสดงเฉพาะช่วงเทศกาล (FEST.season) · กระดิ่งที่พบเก็บในเครื่องของแต่ละคน ไม่มีคะแนนหรืออันดับ
@@ -8,16 +8,17 @@
 (function () {
   'use strict';
   const A = window.APP, M = window.MC, FX = window.FEST; if (!A || !M || !FX) return;
-  let AC = null, OUT = null, LD = null, CUR = null, NOW = -1, BUSY = false;
+  let AC = null, OUT = null, LD = null, CUR = null, NOW = -1, BUSY = false, AUTO = false;
   const add = s => new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'games/' + s + '.js'; e.onload = ok; e.onerror = () => { e.remove(); no(new Error('โหลดเสียงไม่สำเร็จ')); }; document.head.appendChild(e); });
-  function wake() { if (!AC) { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* ignore */ } AC = new (window.AudioContext || window.webkitAudioContext)(); OUT = AC.createDynamicsCompressor(); OUT.threshold.value = -14; OUT.ratio.value = 5; const g = AC.createGain(); g.gain.value = .6; OUT.connect(g); g.connect(AC.destination); } if (AC.state !== 'running') AC.resume(); }
-  function load() { wake(); if (!LD) LD = (async () => { for (const s of ['natab', 'thaisound', 'thaisound2', 'thaisound4', 'thaiinst']) await add(s); await window.TI.init(AC, OUT); })().catch(e => { LD = null; throw e; }); return LD; }
+  /* เพลงที่เล่นเองเคารพโหมดเงียบของ iPhone ส่วนที่กดเล่นเองดังตามปกติ */
+  function wake(soft) { try { if (navigator.audioSession) navigator.audioSession.type = soft ? 'ambient' : 'playback'; } catch (e) { /* ignore */ } if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); OUT = AC.createDynamicsCompressor(); OUT.threshold.value = -9; OUT.ratio.value = 3; OUT.release.value = .12; const g = AC.createGain(); g.gain.value = .6; OUT.connect(g); g.connect(AC.destination); } if (AC.state !== 'running') AC.resume(); }
+  function load(soft) { wake(soft); if (!LD) LD = (async () => { for (const s of ['natab', 'thaisound', 'thaisound2', 'thaisound4', 'thaiinst']) await add(s); await window.TI.init(AC, OUT); })().catch(e => { LD = null; throw e; }); return LD; }
   const nt = (i, inst, d, v) => (t, o, s) => window.TI.note(inst, i, t, v, d * s, o), pc = (k, n, v) => (t, o) => window.TI.perc(k, n, t, v, o);
-  /* ev = [จังหวะ, ฟังก์ชัน] · จัดคิวล่วงหน้า 0.5 วินาที หยุดได้ทันทีเพราะแต่ละเพลงมีช่องเสียงของตัวเอง */
-  function run(ev, len, bpm, loop, end) { stop(); const o = AC.createGain(), s = 60 / bpm, me = { o }; o.connect(OUT); ev.sort((a, b) => a[0] - b[0]); let k = 0, t0 = AC.currentTime + .12; CUR = me;
-    const step = () => { while (true) { if (k >= ev.length) { if (!loop) break; k = 0; t0 += len * s; } const t = t0 + ev[k][0] * s; if (t > AC.currentTime + .5) return; if (t > AC.currentTime - .15) ev[k][1](Math.max(t, AC.currentTime), o, s); k++; } if (AC.currentTime > t0 + len * s) { stop(); if (end) end(); } };
-    me.id = setInterval(step, 90); step(); }
-  function stop() { const c = CUR; CUR = null; if (!c) return; clearInterval(c.id); c.o.gain.setTargetAtTime(0, AC.currentTime, .06); setTimeout(() => c.o.disconnect(), 500); }
+  /* ev = [จังหวะ, ฟังก์ชัน] · จัดคิวล่วงหน้า 1.6 วินาที เสียงจึงไม่ขาดแม้หน้าจอกำลังวาดหรือแท็บอยู่เบื้องหลัง · lp = ท่อนวน {ev, len, bpm} ต่อจากท่อนแรกทันทีไม่มีช่องว่าง */
+  function run(ev, len, bpm, lp, end, tag) { stop(); const o = AC.createGain(), me = { o, tag }; o.connect(OUT); let c = { ev, len, bpm }, k = 0, t0 = AC.currentTime + .05; [c, lp].forEach(x => x && x.ev.sort((a, b) => a[0] - b[0])); CUR = me;
+    const step = () => { const now = AC.currentTime; while (true) { const s = 60 / c.bpm; if (k >= c.ev.length) { if (!lp) break; if (t0 + c.len * s > now + 1.6) return; t0 += c.len * s; c = lp; k = 0; if (t0 < now - 1) t0 = now + .05; continue; } const t = t0 + c.ev[k][0] * s; if (t > now + 1.6) return; if (t > now - .3) c.ev[k][1](Math.max(t, now), o, s); k++; } if (now > t0 + c.len * 60 / c.bpm) { stop(); if (end) end(); } };
+    me.id = setInterval(step, 120); step(); }
+  function stop() { const c = CUR; CUR = null; if (!c) return; clearInterval(c.id); c.o.gain.setTargetAtTime(0, AC.currentTime, .09); setTimeout(() => c.o.disconnect(), 700); }
 
   /* ---------- เพลง ---------- */
   const rd = s => s.trim().split(/\s+/).map(x => { const a = x.split(':'); return [+a[0], +(a[1] || 1)]; });
@@ -36,21 +37,34 @@
       else ev.push([q, pc('ching', bar % 2 ? 0 : 1, s.p === 'soft' ? .35 : .7)]);
       if (s.p === 'big') { [[0, 0], [1, 1], [2, 0], [2.5, 0], [3, 1], [3.5, 2]].forEach(x => ev.push([q + x[0], pc('pujae', x[1], .7)])); ev.push([q, pc('khongrao', 0, .45)], [q + 2, pc('pjchab', 0, .35)]); } }
     return [ev, t + 1.5]; }
-  async function play(n) { if (BUSY) return; if (NOW === n) return halt(); BUSY = true; if (!window.TI) M.toast('กำลังโหลดเสียงเครื่องดนตรี…', 4000); try { await load(); } catch (e) { BUSY = false; return M.toast('โหลดเสียงไม่สำเร็จ ลองใหม่เมื่อมีสัญญาณ', 4000); } BUSY = false; const s = SONGS[n], b = build(s); run(b[0], b[1], s.bpm, false, () => { NOW = -1; A.rerender(); }); NOW = n; A.rerender(); }
-  function halt() { const w = NOW >= 0; NOW = -1; stop(); if (w) A.rerender(); }
+  const OFF = 'spw_song_off', day = () => new Date().toDateString(), rest = on => { try { if (on) localStorage.setItem(OFF, day()); else localStorage.removeItem(OFF); } catch (e) { /* ignore */ } };
+  async function play(n, auto) { if (BUSY) return; if (!auto && NOW === n) return quit(); BUSY = true; if (!auto) { rest(false); if (!window.TI) M.toast('กำลังโหลดเสียงเครื่องดนตรี…', 4000); } try { await load(auto); } catch (e) { BUSY = false; return auto ? null : M.toast('โหลดเสียงไม่สำเร็จ ลองใหม่เมื่อมีสัญญาณ', 4000); } BUSY = false; if (auto && (busyZone() || FX.cfg.song === 'off' || (CUR && NOW < 0))) return;
+    AUTO = !!auto; const s = SONGS[n], b = build(s); run(b[0], b[1], s.bpm, null, () => { NOW = -1; if (AUTO && n < 3) play(n + 1, true); else fab(); A.rerender(); }); NOW = n; fab(); A.rerender(); }
+  function halt() { const w = NOW >= 0; NOW = -1; if (w) stop(); fab(); if (w) A.rerender(); }
+  function quit() { rest(true); halt(); }
+  /* เล่นเองเมื่อแตะจอครั้งแรกหลังเปิดแอป (เบราว์เซอร์ไม่ให้ส่งเสียงก่อนแตะ) · กดหยุดแล้ววันนั้นไม่เล่นเองอีก · ครูปิดทั้งชมรมได้ที่ จัดการ › โหมดเทศกาล */
+  const busyZone = () => document.hidden || !!document.querySelector('.gf-ov') || ['games', 'nt', 'ww', 'court', 'griev'].includes((location.hash || '').slice(2).split('/')[0]);
+  function first() { let off = false; try { off = localStorage.getItem(OFF) === day(); } catch (e) { /* ignore */ } if (off || NOW >= 0) return document.removeEventListener('click', first, true); if (!FX.cfg || FX.cfg.song === 'off' || !FX.season() || !document.querySelector('.app') || busyZone()) return; document.removeEventListener('click', first, true); wake(true); setTimeout(() => { if (NOW < 0 && !BUSY) play(0, true); }, 250); }
+  document.addEventListener('click', first, true);
+  function fab() { let b = document.getElementById('caFab'); if (NOW < 0) { if (b) b.remove(); return; } if (!b) { b = document.createElement('button'); b.id = 'caFab'; b.onclick = e => { e.stopPropagation(); quit(); }; document.body.appendChild(b); } b.innerHTML = '<i>♪</i> หยุดเพลง'; b.setAttribute('aria-label', 'หยุดเพลง ' + SONGS[NOW].n); }
 
   /* ---------- เสียงประกอบจับของขวัญ (แต่งใหม่ ใช้กลองปู่เจ่ กลองสะบัดชัย ฆ้องราว ระนาด ฉิ่ง) ---------- */
-  const fx = {
-    load, stop,
-    call() { if (!window.TI || !AC) return; const e = [[0, pc('khongrao', 0, .9)], [0, pc('sabat', 0, .9)]]; [3, 4, 5, 7, 8, 10, 11, 12].forEach((i, n) => e.push([.5 + n * .25, nt(i, 'ranad', .2, .55 + n * .05)])); e.push([2.5, pc('pjchab', 0, .6)], [2.5, pc('sabat', 0, 1)]);
-      /* วนรอจนกว่าจะกด: กลองปู่เจ่เดินจังหวะ ระนาดทำนองวนชวนลุ้น */
-      const L = []; for (let b = 0; b < 4; b++) { const q = b * 4; [[0, 0], [.75, 1], [1.5, 0], [2, 1], [2.75, 0], [3, 1], [3.5, 2]].forEach(x => L.push([q + x[0], pc('pujae', x[1], .75)])); L.push([q, pc('ching', 1, .5)], [q + 2, pc('ching', 0, .5)]); [[1, 3, 5, 3, 1, 3, 5, 7], [1, 3, 5, 3, 1, 3, 5, 7], [4, 5, 7, 5, 4, 5, 7, 8], [5, 7, 8, 10, 8, 7, 5, 4]][b].forEach((i, n) => L.push([q + n * .5, nt(i, 'ranad', .3, n % 4 ? .4 : .65)])); }
-      L.push([0, pc('khongrao', 0, .5)], [8, pc('khongrao', 0, .5)]); run(e, 3, 132, false, () => run(L, 16, 132, true)); },
-    spin(ms) { if (!window.TI || !AC) return; const T = ms / 1000, e = []; let t = 0, n = 0; while (t < T - .12) { const k = t / T, up = 1 + Math.floor(k * 10); e.push([t, nt(n % 2 ? up - 7 : up, 'ranad', .1, .35 + k * .5)]); if (n % 2 === 0) e.push([t, pc('pujae', n % 4 ? 1 : 0, .4 + k * .5)]); if (k > .55) e.push([t, pc('sabat', 1, .2 + k * .4)]); t += .2 - k * .125; n++; }
-      e.push([T, pc('khongrao', 0, 1)], [T, pc('sabat', 0, 1)], [T, pc('pjchab', 0, .8)]);
-      /* ท่อนเฉลย: ระนาด ฆ้อง และขลุ่ยรับพร้อมกัน */
-      [[.25, 10, .2], [.45, 10, .2], [.65, 10, .4], [1.05, 7, .2], [1.25, 8, .2], [1.45, 10, .4], [1.85, 12, .9]].forEach(x => { e.push([T + x[0], nt(x[1], 'ranad', x[2], .95)], [T + x[0], nt(x[1], 'khlui', x[2], .7)], [T + x[0], nt(x[1] - 7, 'khong', x[2], .7)], [T + x[0], pc('pujae', x[0] > 1.8 ? 0 : 1, .8)]); });
-      e.push([T + 1.85, pc('khongrao', 0, .8)], [T + 1.85, pc('pjchab', 0, .7)]); run(e, T + 4, 60, false); }
+  /* ท่อนวน: ทำนอง 8 โน้ตต่อห้อง + ฉิ่ง กลองปู่เจ่ ฆ้องรับจังหวะ จึงมีเสียงต่อเนื่องตลอด */
+  const PJ = [[0, 0], [.75, 1], [1.5, 0], [2, 1], [2.75, 0], [3, 1], [3.5, 2]];
+  function groove(mel, bpm, v, dr) { const ev = []; mel.forEach((m, b) => { const q = b * 4; if (dr) PJ.forEach(x => ev.push([q + x[0], pc('pujae', x[1], dr)])); ev.push([q, pc('ching', 1, .5 * v)], [q + 2, pc('ching', 0, .5 * v)], [q, nt(m[0] % 7, 'khong', 1.8, .55 * v)], [q + 2, nt(m[4] % 7, 'khong', 1.8, .4 * v)]); m.forEach((i, n) => ev.push([q + n * .5, nt(i, 'ranad', .3, (n % 4 ? .62 : .85) * v)])); if (b % 4 === 0) ev.push([q, pc('khongrao', 0, .3 * v)]); }); return { ev, len: mel.length * 4, bpm }; }
+  const TENSE = [[1, 3, 5, 3, 1, 3, 5, 7], [1, 3, 5, 3, 1, 3, 5, 7], [4, 5, 7, 5, 4, 5, 7, 8], [5, 7, 8, 10, 8, 7, 5, 4]],
+    JOY = [[3, 5, 7, 5, 8, 7, 5, 7], [10, 8, 7, 8, 7, 5, 4, 5], [4, 5, 7, 8, 7, 5, 4, 3], [4, 5, 4, 3, 1, 3, 4, 7], [3, 5, 7, 5, 8, 7, 8, 10], [12, 11, 10, 8, 10, 8, 7, 5], [7, 8, 7, 5, 4, 5, 7, 4], [3, 7, 5, 4, 3, 3, 3, 5]];
+  const okFx = tag => window.TI && AC && RDY && !(tag && CUR && CUR.tag === tag), bed = (tag, l) => { if (okFx(tag)) run(l.ev, l.len, l.bpm, l, null, tag); };
+  let RDY = false; const fx = {
+    load: () => load().then(() => { RDY = true; }), stop,
+    lobby: () => bed('lobby', groove(JOY, 104, .6, 0)), party: () => bed('party', groove(JOY, 126, .7, .5)),
+    call() { if (!okFx()) return; const e = [[0, pc('khongrao', 0, .6)], [0, pc('sabat', 0, .9)], [2.5, pc('pjchab', 0, .5)], [2.5, pc('sabat', 0, .9)]]; [3, 4, 5, 7, 8, 10, 11, 12].forEach((i, n) => e.push([.5 + n * .25, nt(i, 'ranad', .2, .7 + n * .04)])); [2.5, 2.75, 3, 3.25, 3.5, 3.75].forEach((q, n) => e.push([q, nt(n % 2 ? 5 : 12, 'ranad', .2, .7)])); run(e, 4, 132, groove(TENSE, 132, .9, .7), null, 'call'); },
+    spin(ms) { if (!okFx()) return; const T = ms / 1000, e = []; let t = 0, n = 0; while (t < T - .06) { const k = t / T, up = 1 + Math.floor(k * 10); e.push([t, nt(n % 2 ? up - 7 : up, 'ranad', .1, .6 + k * .3)]); if (n % 2 === 0) e.push([t, pc('pujae', n % 4 ? 1 : 0, .55 + k * .3)]); if (k > .55) e.push([t, pc('sabat', 1, .2 + k * .3)]); t += .19 - k * .115; n++; }
+      e.push([T, pc('khongrao', 0, .7)], [T, pc('sabat', 0, .9)], [T, pc('pjchab', 0, .6)]);
+      /* ท่อนเฉลย: ระนาด ฆ้อง และขลุ่ยรับพร้อมกัน แล้วต่อด้วยเพลงสนุกระหว่างแลกของ */
+      [[.12, 10, .2], [.32, 10, .2], [.52, 10, .4], [.92, 7, .2], [1.12, 8, .2], [1.32, 10, .4], [1.72, 12, .9]].forEach(x => { e.push([T + x[0], nt(x[1], 'ranad', x[2], .95)], [T + x[0], nt(x[1], 'khlui', x[2], .7)], [T + x[0], nt(x[1] - 7, 'khong', x[2], .7)], [T + x[0], pc('pujae', x[0] > 1.7 ? 0 : 1, .8)]); });
+      for (let q = 0; q < 8; q++) e.push([T + 1.82 + q * .1, nt(q % 2 ? 12 : 5, 'ranad', .1, .7 - q * .03)]);
+      e.push([T + 1.72, pc('khongrao', 0, .6)], [T + 1.72, pc('pjchab', 0, .5)]); run(e, T + 2.67, 60, groove(JOY, 126, .7, .5), null, 'party'); }
   };
 
   /* ---------- กระดิ่งทอง 6 ใบ ---------- */
@@ -77,15 +91,15 @@
   ['practice', 'members', 'library', 'gallery', 'hubLeisure'].forEach(id => { const f = A.V[id]; if (!f) return; A.V[id] = function (a, r) { const o = f.apply(this, arguments); if (o && typeof o.body === 'string' && !a && FX.season()) o.body += spot(id); return o; }; });
   const go = async f => { try { if (!window.TI) M.toast('กำลังโหลดเสียงเครื่องดนตรี…', 3000); await load(); f(); } catch (e) { M.toast('โหลดเสียงไม่สำเร็จ ลองใหม่เมื่อมีสัญญาณ'); } };
   Object.assign(A.ACT, {
-    egg: d => { if (!FXE[d.id]) return; NOW = -1; go(FXE[d.id]).then(() => found(d.id)); },
+    egg: d => { if (!FXE[d.id]) return; NOW = -1; fab(); go(FXE[d.id]).then(() => found(d.id)); },
     eggKey: d => { go(() => window.TI.note('ranad', +d.i, AC.currentTime, 1, .4)).then(() => found('hubLeisure')); },
-    caPlay: d => play(+d.n), caOpen: () => { const op = A.UI.caOpen || NOW >= 0; A.UI.caOpen = !op; if (op) halt(); A.rerender(); }
+    caPlay: d => play(+d.n), caOpen: () => { A.UI.caOpen = !A.UI.caOpen; A.rerender(); }
   });
-  FX.extra = () => { const l = egg(), nx = EGGS.find(e => !l.includes(e[0])), S = SONGS.filter(s => !s.x || full()); const op = A.UI.caOpen || NOW >= 0; return '<div class="ca"><button class="ca-i" data-act="caOpen" aria-expanded="' + op + '"><i>♪</i><span><b>เพลงเทศกาลจากเครื่องดนตรีของชมรม</b></span><i style="margin-left:auto">' + (op ? '▴' : '▾') + '</i></button>' + (op ? S : []).map(s => { const n = SONGS.indexOf(s), on = NOW === n; return '<button class="ca-i' + (on ? ' on' : '') + '" data-act="caPlay" data-n="' + n + '" aria-label="' + (on ? 'หยุด ' : 'เล่น ') + s.n + '"><i>' + (on ? '■' : '▶') + '</i><span><b>' + s.n + '</b><small>' + s.d + '</small></span></button>'; }).join('') + '<div class="ca-e"><b>🔔 กระดิ่งทอง ' + l.length + '/6</b><span class="muted">' + (nx ? 'คำใบ้: ' + nx[2] : 'ครบแล้ว หิมะเป็นสีทองทั้งแอป') + '</span></div></div>'; };
-  const away = () => { if (NOW >= 0 && (document.hidden || ['games', 'nt', 'ww'].includes((location.hash || '').slice(2).split('/')[0]))) halt(); };
+  FX.extra = () => { const l = egg(), nx = EGGS.find(e => !l.includes(e[0])), S = SONGS.filter(s => !s.x || full()); const op = !!A.UI.caOpen; return '<div class="ca"><button class="ca-i" data-act="caOpen" aria-expanded="' + op + '"><i>♪</i><span><b>เพลงเทศกาลจากเครื่องดนตรีของชมรม</b></span><i style="margin-left:auto">' + (op ? '▴' : '▾') + '</i></button>' + (op ? S : []).map(s => { const n = SONGS.indexOf(s), on = NOW === n; return '<button class="ca-i' + (on ? ' on' : '') + '" data-act="caPlay" data-n="' + n + '" aria-label="' + (on ? 'หยุด ' : 'เล่น ') + s.n + '"><i>' + (on ? '■' : '▶') + '</i><span><b>' + s.n + '</b><small>' + s.d + '</small></span></button>'; }).join('') + '<div class="ca-e"><b>🔔 กระดิ่งทอง ' + l.length + '/6</b><span class="muted">' + (nx ? 'คำใบ้: ' + nx[2] : 'ครบแล้ว หิมะเป็นสีทองทั้งแอป') + '</span></div></div>'; };
+  const away = () => { if (NOW >= 0 && busyZone()) halt(); };
   document.addEventListener('visibilitychange', away); window.addEventListener('hashchange', away);
-  const st = document.createElement('style'); st.textContent = '.ca{flex-basis:100%;border-top:1px solid var(--line);padding-top:10px;display:grid;gap:6px}.ca-i{display:flex;align-items:center;gap:10px;min-height:44px;padding:5px 10px;border:1px solid var(--line);border-radius:12px;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer}.ca-i i{font-style:normal;color:var(--plum);width:18px}.ca-i span{display:grid;line-height:1.35}.ca-i small{color:var(--mut)}.ca-i.on{border-color:var(--gold-d);background:var(--plum-l)}.ca-e{display:flex;gap:4px 10px;flex-wrap:wrap;padding-top:4px}' +
+  const st = document.createElement('style'); st.textContent = '#caFab{position:fixed;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:85;min-height:40px;padding:6px 14px;border:1px solid var(--gold-d);border-radius:20px;background:var(--plum);color:#fff;font:inherit;font-size:.9rem;cursor:pointer}#caFab i{font-style:normal;color:var(--gold)}@media(min-width:900px){#caFab{bottom:18px}}.ca{flex-basis:100%;border-top:1px solid var(--line);padding-top:10px;display:grid;gap:6px}.ca-i{display:flex;align-items:center;gap:10px;min-height:44px;padding:5px 10px;border:1px solid var(--line);border-radius:12px;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer}.ca-i i{font-style:normal;color:var(--plum);width:18px}.ca-i span{display:grid;line-height:1.35}.ca-i small{color:var(--mut)}.ca-i.on{border-color:var(--gold-d);background:var(--plum-l)}.ca-e{display:flex;gap:4px 10px;flex-wrap:wrap;padding-top:4px}' +
     '.eg-w{display:flex;justify-content:center;padding:6px 0 14px}.eg{border:0;background:none;padding:4px;width:72px;height:72px;cursor:pointer}.eg svg{width:100%;height:100%;overflow:visible}.eg-b{transform-box:fill-box;transform-origin:50% 0;animation:egb 4s ease-in-out infinite}.eg.ok .eg-b{animation:none;opacity:.45}@keyframes egb{0%,70%,100%{transform:rotate(0)}76%{transform:rotate(16deg)}82%{transform:rotate(-14deg)}88%{transform:rotate(9deg)}94%{transform:rotate(-5deg)}}' +
     '.eg-r{display:flex;justify-content:center;padding:4px 0 16px}.eg-r>div{display:flex;align-items:center;gap:4px;padding:8px 12px;border-radius:12px;background:var(--plum)}.eg-r button{width:32px;border:0;border-radius:6px;background:#D9A650;color:#33093E;font-weight:700;cursor:pointer;touch-action:manipulation}.eg-r button:active{background:#FDF5EA}@media(prefers-reduced-motion:reduce){.eg-b{animation:none}}'; document.head.appendChild(st);
-  window.CAROL = { fx, halt, SONGS, build, play };
+  window.CAROL = { fx, halt, cfg: () => { if (AUTO && NOW >= 0 && FX.cfg.song === 'off') halt(); }, SONGS, build, play };
 })();

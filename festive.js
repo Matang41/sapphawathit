@@ -45,5 +45,5 @@
   A.ACT.snowMine = () => { try { localStorage.setItem('spw_snow_off', mineOff() ? '0' : '1'); } catch (e) { /* ignore */ } A.rerender(); run(); };
   A.HOME.push({ order: 1, html: () => season() ? '<section class="card fs-hi"><button class="fs-fl" data-act="egg" data-id="home" aria-label="ดอกไม้ทอง">✿</button><div class="grow"><b>สวัสดีปีใหม่ ' + yearTH() + '</b><div class="muted">ขอให้เสียงดนตรีอยู่กับทุกคนตลอดปี</div></div><button class="btn sm ghost" data-act="snowMine">' + (mineOff() ? 'เปิดหิมะ' : 'ปิดหิมะ') + '</button>' + (window.FEST.extra ? window.FEST.extra() : '') + '</section>' : '' });
   const st = document.createElement('style'); st.textContent = '.fs-hi{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 14px;border-color:var(--gold-d)}.fs-fl{border:0;background:none;padding:4px 6px;cursor:pointer;font-size:1.9rem;line-height:1;color:var(--gold-d)}.fs-hi b{color:var(--plum)}'; document.head.appendChild(st);
-  window.FEST = { burst, setCfg: c => { CFG = c || {}; run(); }, season, inSeason };
+  window.FEST = { burst, setCfg: c => { CFG = c || {}; window.FEST.cfg = CFG; if (window.CAROL) window.CAROL.cfg(); run(); }, season, inSeason };
 })();
