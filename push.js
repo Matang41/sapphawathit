@@ -23,8 +23,8 @@
   const base = () => isT() ? '/tpush/' + B.emailKey(A.ME.email) : '/people/' + A.sid();
   const offKey = () => isT() ? 'off' : 'poff';
   /* ชนิดการแจ้งเตือนที่เลือกรับได้ */
-  const GROUPS_S = [['ann', 'ประกาศและข้อความจากครู'], ['ev', 'กิจกรรมใหม่ และเตือนก่อนวันกิจกรรม'], ['poll', 'เปิดโหวต'], ['own', 'เรื่องของฉัน (ใบลา ใบขออนุญาต รางวัล)'], ['cheer', 'ข้อความชวนฝึกและคำชมเมื่อเข้าแอปต่อเนื่อง']];
-  const GROUPS_T = [['leave', 'ใบลาใหม่'], ['griev', 'ร้องทุกข์'], ['tx', 'รายการเงินรออนุมัติ'], ['att', 'เช็กชื่อการซ้อมเสร็จ'], ['join', 'ใบสมัครสมาชิกใหม่'], ['ct', 'ผู้ปกครองตอบใบขออนุญาต'], ['ann', 'ประกาศ/กิจกรรมที่กรรมการสร้าง'], ['weekly', 'สรุปรายสัปดาห์ (เย็นวันศุกร์) รวมคนที่หายไปจากแอป']];
+  const GROUPS_S = [['ann', 'ประกาศและข้อความจากครู'], ['ev', 'กิจกรรมใหม่ และเตือนก่อนวันกิจกรรม'], ['poll', 'เปิดโหวต'], ['own', 'เรื่องของฉัน (ใบลา ใบขออนุญาต รางวัล)'], ['cheer', 'ข้อความชวนฝึกและคำชมเมื่อเข้าแอปต่อเนื่อง'], ['game', 'เหตุการณ์สนุกในแอป เช่น จอมมารบุก']];
+  const GROUPS_T = [['copy', 'สำเนาข้อความที่ส่งถึงนักเรียนทั้งชมรม (เด้งเหมือนที่นักเรียนได้รับ)'], ['leave', 'ใบลาใหม่'], ['griev', 'ร้องทุกข์'], ['tx', 'รายการเงินรออนุมัติ'], ['att', 'เช็กชื่อการซ้อมเสร็จ'], ['join', 'ใบสมัครสมาชิกใหม่'], ['ct', 'ผู้ปกครองตอบใบขออนุญาต'], ['ann', 'ประกาศ/กิจกรรมที่กรรมการสร้าง'], ['weekly', 'สรุปรายสัปดาห์ (เย็นวันศุกร์) รวมคนที่หายไปจากแอป']];
   let OFF = null;   /* { ชนิด: true } ที่ผู้ใช้ปิดไว้ */
 
   async function waitActive(reg) {
@@ -89,7 +89,7 @@
 
   /* ---------- การ์ดบนหน้าหลัก ---------- */
   function loadOff() { if (OFF || !me() || B.mode === 'demo') { OFF = OFF || {}; return; } OFF = {}; B.get(base() + '/' + offKey()).then(v => { OFF = v || {}; A.rerender(); }).catch(() => { }); }
-  A.HOME.push({ order: 97, html: () => {
+  const card = () => {
     if (!me()) return ''; loadOff();
     const T = isT(), st = ('Notification' in window) ? Notification.permission : 'unsupported'; let body;
     if (!supported()) body = '<div class="muted">' + (ios() && !standalone() ? 'บน iPhone/iPad: กดปุ่มแชร์ › “เพิ่มไปยังหน้าจอโฮม” แล้วเปิดแอปจากไอคอนนั้น (ต้องใช้ iOS 16.4 ขึ้นไป) จึงจะเปิดการแจ้งเตือนได้' : 'เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน') + '</div>';
@@ -97,9 +97,11 @@
       '<div class="muted" style="margin:10px 0 6px">เลือกเรื่องที่ต้องการรับ (ใช้กับทุกเครื่องของบัญชีนี้)</div><div class="checks">' + (T ? GROUPS_T : GROUPS_S).map(g => '<label class="ck"><input type="checkbox" data-pg="' + g[0] + '"' + ((OFF || {})[g[0]] ? '' : ' checked') + '><span>' + esc(g[1]) + '</span></label>').join('') + '</div>';
     else if (st === 'denied') body = '<div class="muted">การแจ้งเตือนถูกปิดกั้นไว้ — เปิดได้ที่ตั้งค่าของเบราว์เซอร์หรือเครื่อง แล้วกลับมากดใหม่</div>';
     else body = '<div class="muted" style="margin-bottom:8px">' + (T ? 'รับแจ้งเตือนเมื่อนักเรียนส่งใบลา ร้องทุกข์ สมัครสมาชิก หรือมีรายการรออนุมัติ' : 'รับแจ้งเตือนนัดซ้อม กิจกรรม ประกาศ และผลใบลาจากครู') + '</div><button class="btn sm" data-act="pushOn">เปิดการแจ้งเตือนบนเครื่องนี้</button>';
-    if (T) body += '<div class="row wrap" style="margin-top:12px"><button class="btn ghost sm" data-act="pushSend">ส่งข้อความแจ้งเตือนถึงสมาชิก</button></div>' + (C.pushRelay ? '' : '<div class="note warn">ยังไม่ได้ตั้งค่าตัวส่ง (pushRelay ใน config.js) การแจ้งเตือนจะยังไม่ถูกส่งออก — ดูวิธีตั้งค่าใน README หัวข้อ “การแจ้งเตือนสองทาง”</div>');
+    if (T) body += '<div class="row wrap" style="margin-top:12px"><button class="btn ghost sm" data-act="pushSend">ส่งข้อความแจ้งเตือนถึงสมาชิก</button>' + (st === 'granted' ? '<button class="btn ghost sm" data-act="pushTest">ทดสอบเด้งเครื่องของฉัน</button>' : '') + '</div>' + (C.pushRelay ? '' : '<div class="note warn">ยังไม่ได้ตั้งค่าตัวส่ง (pushRelay ใน config.js) การแจ้งเตือนจะยังไม่ถูกส่งออก — ดูวิธีตั้งค่าใน README หัวข้อ “การแจ้งเตือนสองทาง”</div>');
     return '<section class="card"><div class="lb">การแจ้งเตือน</div>' + body + '</section>';
-  } });
+  };
+  A.HOME.push({ order: 97, html: card });
+  A.MANAGE.push(() => isT() ? card() : '');
   document.addEventListener('change', e => {
     const k = e.target && e.target.dataset && e.target.dataset.pg; if (!k || !me()) return;
     OFF = OFF || {}; if (e.target.checked) delete OFF[k]; else OFF[k] = true;
@@ -108,6 +110,7 @@
   Object.assign(A.ACT, {
     pushOn: async () => { try { await enable(false); toast('เปิดการแจ้งเตือนแล้ว', 3000); } catch (e) { console.error(e); toast('เปิดการแจ้งเตือนไม่สำเร็จ: ' + (e.message || e), 7000); } A.rerender(); },
     pushOff: async () => { try { await disable(); toast('ปิดการแจ้งเตือนบนเครื่องนี้แล้ว'); } catch (e) { toast('ปิดไม่สำเร็จ: ' + (e.message || e), 5000); } A.rerender(); },
+    pushTest: () => { if (!isT()) return; notify('test', { ref: B.emailKey(A.ME.email), title: 'ทดสอบการแจ้งเตือน', body: 'ถ้าเห็นข้อความนี้ แปลว่าเครื่องนี้รับแจ้งเตือนได้' }); toast('ส่งแล้ว พับแอปทันทีแล้วรอไม่เกิน 1 นาที (ถ้าเปิดแอปค้างไว้ ข้อความจะขึ้นในแอปแทน)', 8000); },
     pushSend: () => {
       if (!isT()) return;
       const w = modal('<h3>ส่งข้อความแจ้งเตือน</h3><form class="form"><div class="muted" style="margin-bottom:8px">ส่งถึงสมาชิกชมรม' + esc(C.club.name) + 'ที่เปิดการแจ้งเตือนไว้</div>' +

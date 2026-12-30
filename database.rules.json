@@ -792,6 +792,9 @@
       },
       "v29": {
         ".read": true
+      },
+      "v30": {
+        ".read": true
       }
     },
     "config": {
@@ -988,6 +991,18 @@
         "$p": {
           ".write": "((auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@sappha.ac.th')) && (root.child('c').child('spw').child('members').child(auth.token.email.replace('@sappha.ac.th', '')).child('status').val() == 'active' || root.child('c').child('kt').child('members').child(auth.token.email.replace('@sappha.ac.th', '')).child('status').val() == 'active')) && auth.token.email.replace('@sappha.ac.th', '') == $p && root.child('gift').child('res').child($p).exists()",
           ".validate": "newData.val() == true"
+        }
+      }
+    },
+    "evt": {
+      ".read": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'ntpwm2541@gmail.com' || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).exists())) || ((auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@sappha.ac.th')) && (root.child('c').child('spw').child('members').child(auth.token.email.replace('@sappha.ac.th', '')).child('status').val() == 'active' || root.child('c').child('kt').child('members').child(auth.token.email.replace('@sappha.ac.th', '')).child('status').val() == 'active'))",
+      ".write": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'ntpwm2541@gmail.com' || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).exists()))",
+      "e": {
+        "$e": {
+          "$p": {
+            ".write": "((auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@sappha.ac.th')) && (root.child('c').child('spw').child('members').child(auth.token.email.replace('@sappha.ac.th', '')).child('status').val() == 'active' || root.child('c').child('kt').child('members').child(auth.token.email.replace('@sappha.ac.th', '')).child('status').val() == 'active')) && auth.token.email.replace('@sappha.ac.th', '') == $p",
+            ".validate": "newData.val() == true"
+          }
         }
       }
     }
