@@ -84,6 +84,7 @@ function run() {
   const lock = LockService.getScriptLock(); if (!lock.tryLock(500)) return 'busy';
   try {
     let n = 0;
+    try { n += greet_(); } catch (e) { console.error('greet', e); }
     try { n += evt_(); } catch (e) { console.error('evt', e); }
     Object.keys(CLUBS).forEach(cid => {
       const q = db_('get', 'c/' + cid + '/pushq'); if (!q) return;
@@ -134,6 +135,17 @@ function evtPlan_(ms) {
   const r = () => { h = (h + 0x6D2B79F5) >>> 0; let t = Math.imul(h ^ h >>> 15, 1 | h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   r(); if (r() > .45) return 0; const a = wd === 0 || wd === 6 ? 540 : 940;
   return Date.UTC(Y, Mo, D, 0, a + Math.floor(r() * (1220 - a))) - 7 * 3600 * 1000;
+}
+/* คำอวยพรปีใหม่ 2570 จากครู: ส่งครั้งเดียว 1 ม.ค. 2570 เวลา 00.00 น. (ภายใน 5 นาทีแรกตามรอบตัวตั้งเวลา) · แก้ข้อความได้ที่นี่ */
+const GREET = { at: Date.UTC(2026, 11, 31, 17, 0), y: 2570, title: '🎆 สวัสดีปีใหม่ 2570 จากครูตังค์',
+  body: 'ขอบคุณทุกเสียงที่ช่วยกันบรรเลงมาตลอดปี ปีใหม่นี้ขอให้ทุกคนสุขภาพแข็งแรง มีกำลังใจ เรียนสำเร็จ และเล่นดนตรีด้วยความสุข พลาดห้องไหนก็เริ่มห้องใหม่ได้เสมอ แล้วพบกันที่ห้องดนตรีนะครับ' };
+function greet_() {
+  const now = Date.now(); if (now < GREET.at || now - GREET.at > 3600 * 1000 || db_('get', 'evt/ny') === GREET.y) return 0;
+  db_('put', 'evt/ny', GREET.y); const seen = {}; let n = 0;   // คนที่อยู่ทั้งสองชมรมได้ครั้งเดียว
+  Object.keys(CLUBS).forEach((cid, i) => { const cx = ctx_(cid), sids = cx.active().filter(s => !seen[s]); sids.forEach(s => { seen[s] = 1; });
+    let list = cx.stu(sids, 'ann'); if (!i) list = list.concat(cx.tea('copy'));
+    n += send_(list, { title: GREET.title, body: GREET.body, url: PAGE[cid] + '#/home', tag: 'ny-' + GREET.y }); });
+  return n;
 }
 function evt_() {
   const c = db_('get', 'evt/cfg'), now = Date.now(); if (!c || !c.on || !c.al) return 0;
