@@ -86,6 +86,7 @@ function run() {
     let n = 0;
     try { n += greet_(); } catch (e) { console.error('greet', e); }
     try { n += evt_(); } catch (e) { console.error('evt', e); }
+    try { n += haunt_(); } catch (e) { console.error('haunt', e); }
     Object.keys(CLUBS).forEach(cid => {
       const q = db_('get', 'c/' + cid + '/pushq'); if (!q) return;
       const cx = ctx_(cid);
@@ -155,6 +156,27 @@ function evt_() {
   Object.keys(CLUBS).forEach((cid, i) => { const cx = ctx_(cid), sids = cx.active().filter(s => !seen[s]); sids.forEach(s => { seen[s] = 1; });
     let list = cx.stu(sids, 'game'); if (!i) list = list.concat(cx.tea('copy'));
     n += send_(list, { title: String(c.al[0] || ''), body: String(c.al[1] || ''), url: PAGE[cid] + '#/home', tag: 'evt-' + p }); });
+  return n;
+}
+
+/* ---------- ห้องดนตรีที่ถูกลืม: ชวนคนที่หายจากแอป 7 14 30 วันในภาคเรียน (วันละรอบ ช่วง 17.00 น. · ระดับละครั้ง · นับวันแบบเดียวกับ evt-ghost.js) ---------- */
+const HAUNT = { 7: ['🕸️ ฝุ่นเริ่มจับเครื่องดนตรีแล้ว', 'เครื่องดนตรีของคุณรอให้กลับมาปัดฝุ่น แวะเข้าแอปสักครู่นะ'],
+  14: ['🌙 มีเสียงซอดังจากห้องดนตรี…', 'ทั้งที่ไม่มีใครอยู่ในห้อง ลองเข้าแอปไปดูหน่อยไหม'],
+  30: ['✉️ มีจดหมายถึงคุณ', 'มีใครบางคนในห้องดนตรีเขียนถึงคุณ เปิดอ่านได้ในแอป'] };
+const hauntOff_ = t => { const d = new Date(t), x = (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); return (x >= 1011 && x <= 1031) || (x >= 401 && x <= 515) || x >= 1230 || x <= 103; };
+function hauntGap_(last, today) { let n = 0; const end = Date.parse(today); for (let t = Date.parse(last) + 864e5; t <= end && n < 400; t += 864e5) if (!hauntOff_(t)) n++; return n; }
+function haunt_() {
+  const now = new Date(); if (Utilities.formatDate(now, TZ, 'HH') !== '17') return 0;
+  const g = db_('get', 'evt/gh') || {}, today = Utilities.formatDate(now, TZ, 'yyyy-MM-dd'); if (!g.on || g.day === today) return 0;
+  db_('put', 'evt/gh/day', today); if (hauntOff_(Date.parse(today))) return 0;
+  const U = {}, last = {}, ex = {}, seen = {}, upd = {}; let n = 0;
+  Object.keys(CLUBS).forEach(cid => { U[cid] = db_('get', 'c/' + cid + '/usage') || {}; Object.keys(U[cid]).forEach(s => { const u = U[cid][s] || {}; if (u.ex) ex[s] = 1; Object.keys(u.d || {}).forEach(k => { if ((u.d[k] || {}).n && k <= today && k > (last[s] || '')) last[s] = k; }); }); });
+  Object.keys(CLUBS).forEach(cid => { const cx = ctx_(cid), by = { 7: [], 14: [], 30: [] };
+    cx.active().forEach(s => { if (seen[s] || ex[s] || !last[s]) return; seen[s] = 1;   // คนที่อยู่สองชมรมได้ครั้งเดียว
+      const d = hauntGap_(last[s], today), lv = d >= 30 ? 30 : d >= 14 ? 14 : d >= 7 ? 7 : 0, p = String((U[cid][s] || {}).gh || '').split('|'); if (!lv || (p[0] === last[s] && +p[1] >= lv)) return;
+      by[lv].push(s); upd['c/' + cid + '/usage/' + s + '/gh'] = last[s] + '|' + lv; });
+    Object.keys(by).forEach(lv => { if (by[lv].length) n += send_(cx.stu(by[lv], 'game'), { title: HAUNT[lv][0], body: HAUNT[lv][1], url: PAGE[cid] + '#/home', tag: 'haunt' }); }); });
+  if (Object.keys(upd).length) db_('patch', '', upd);
   return n;
 }
 
