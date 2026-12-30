@@ -3,6 +3,7 @@
    หน้าที่: อ่านคิว c/{ชมรม}/pushq ในฐานข้อมูล → เลือกผู้รับ → ส่งผ่าน Firebase Cloud Messaging → ลบคิว
             และเตือนล่วงหน้าหนึ่งวันก่อนกิจกรรม (ทุกวัน 17.00 น.)
 
+   หน้าที่เพิ่มในรุ่น 3.63: เตือนเมื่อเกิดเหตุการณ์ของธีมพิเศษ (จอมมารบุก) · ครูรับสำเนาข้อความที่ส่งถึงนักเรียน · ปุ่มทดสอบเด้งเครื่องครู
    หน้าที่เพิ่มในรุ่น 3.6: ชวนกลับนักเรียนที่หายไปจากแอป 7/14/30 วัน · คำชมเมื่อเข้าแอปต่อเนื่อง · สรุปการเข้าแอปในรายงานวันศุกร์
    หน้าที่เพิ่มในรุ่น 3.5: กล่องแจ้งเตือนในแอป · เตือนซ้ำคนที่ยังไม่ทำ · สรุปรายสัปดาห์ถึงครู · สำรองฐานข้อมูลลง Google Drive ทุกคืน
    ★ อัปเดตจากรุ่นก่อน: วางไฟล์นี้ทับของเดิม › เรียกใช้ setup อีกครั้ง (จะถามสิทธิ์ Google Drive) › ทำให้ใช้งานได้ › จัดการ › แก้ไข › เวอร์ชันใหม่
@@ -26,7 +27,7 @@ const DEFAULT_YEAR = '2569';
 const TZ = 'Asia/Bangkok';
 const FROM_STUDENT = { leave: 1, griev: 1, tx: 1, att: 1, join: 1, ct: 1 };     // ตัวส่งแต่งข้อความเอง ส่งถึงครู
 const STAFF_OK = { ann: 1, ev: 1 };                                               // กรรมการส่งถึงสมาชิกได้
-const GROUP = { ann: 'ann', msg: 'ann', ev: 'ev', poll: 'poll', leaveok: 'own', cert: 'own', ctreq: 'own' };
+const GROUP = { ann: 'ann', msg: 'ann', ev: 'ev', poll: 'poll', leaveok: 'own', cert: 'own', ctreq: 'own', game: 'game' };
 const AWAY_STEPS = [7, 14, 30];   // ชวนกลับเมื่อหายไปครบกี่วัน (ขั้นละครั้งเดียว)   // หมวดที่นักเรียนเลือกปิดได้
 
 function doGet() { let r; try { r = run(); } catch (e) { r = 'error'; console.error(e); } return ContentService.createTextOutput(String(r)); }
@@ -83,6 +84,7 @@ function run() {
   const lock = LockService.getScriptLock(); if (!lock.tryLock(500)) return 'busy';
   try {
     let n = 0;
+    try { n += evt_(); } catch (e) { console.error('evt', e); }
     Object.keys(CLUBS).forEach(cid => {
       const q = db_('get', 'c/' + cid + '/pushq'); if (!q) return;
       const cx = ctx_(cid);
@@ -109,6 +111,9 @@ function handle_(cx, id, it) {
     else { const c = db_('get', 'ctoken/' + encodeURIComponent(it.ref)) || {}; if (!c.sign || c.cid !== cid) return 0; title = 'ผู้ปกครองตอบใบขออนุญาตแล้ว'; body = (c.student || '') + ' — ' + (c.sign.allow ? 'อนุญาต' : 'ไม่อนุญาต') + ' · ' + (c.title || ''); url = '#/consent'; }
     return send_(cx.tea(k), { title: title + ' · ' + club, body: body, url: page + url, tag: k + '-' + id });
   }
+  if (fromT && k === 'test') {                             // ครูทดสอบเครื่องของตัวเอง
+    const key = String(it.ref || ''); return send_(cx.tea().filter(x => (x.box || x.path || '').split('/')[1] === key), { title: String(it.title || 'ทดสอบ').slice(0, 120), body: String(it.body || '').slice(0, 400), url: page, tag: 'test-' + id });
+  }
   if (!fromT && !STAFF_OK[k]) return 0;                    // นักเรียนทั่วไปส่งถึงสมาชิกไม่ได้
   if (!fromT && !cx.members[by]) return 0;
   if (!it.title) return 0;
@@ -118,7 +123,27 @@ function handle_(cx, id, it) {
   const msg = { title: String(it.title).slice(0, 120), body: (fromT ? '' : who + ': ') + String(it.body || '').slice(0, 400), url: page + (it.url && /^#\//.test(it.url) ? it.url : ''), tag: k + '-' + id };
   let list = cx.stu(sids, GROUP[k] || 'own');
   if (!fromT) list = list.concat(cx.tea('ann'));           // ครูรับรู้สิ่งที่กรรมการประกาศ
+  else if (!it.to || (k === 'game' && cid === 'spw')) list = list.concat(cx.tea('copy'));   // ครูรับสำเนาข้อความที่ส่งทั้งชมรม
   return send_(list, msg);
+}
+
+/* ---------- เหตุการณ์ของธีมพิเศษ (สุ่มเวลาเดียวกับ evt.js ในแอป) ---------- */
+function evtPlan_(ms) {
+  const d = new Date(ms + 7 * 3600 * 1000), Y = d.getUTCFullYear(), Mo = d.getUTCMonth(), D = d.getUTCDate(), wd = d.getUTCDay(); let h = 2166136261;
+  ('spw-evt-' + Y + '-' + Mo + '-' + D).split('').forEach(c => { h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; });
+  const r = () => { h = (h + 0x6D2B79F5) >>> 0; let t = Math.imul(h ^ h >>> 15, 1 | h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  r(); if (r() > .45) return 0; const a = wd === 0 || wd === 6 ? 540 : 940;
+  return Date.UTC(Y, Mo, D, 0, a + Math.floor(r() * (1220 - a))) - 7 * 3600 * 1000;
+}
+function evt_() {
+  const c = db_('get', 'evt/cfg'), now = Date.now(); if (!c || !c.on || !c.al) return 0;
+  if (c.until && Utilities.formatDate(new Date(now), TZ, 'yyyy-MM-dd') > c.until) return 0;
+  const p = evtPlan_(now); if (!p || now < p || now - p > 30 * 60 * 1000 || db_('get', 'evt/sent') === p) return 0;
+  db_('put', 'evt/sent', p); const seen = {}; let n = 0;   // คนที่อยู่ทั้งสองชมรมได้ครั้งเดียว
+  Object.keys(CLUBS).forEach((cid, i) => { const cx = ctx_(cid), sids = cx.active().filter(s => !seen[s]); sids.forEach(s => { seen[s] = 1; });
+    let list = cx.stu(sids, 'game'); if (!i) list = list.concat(cx.tea('copy'));
+    n += send_(list, { title: String(c.al[0] || ''), body: String(c.al[1] || ''), url: PAGE[cid] + '#/home', tag: 'evt-' + p }); });
+  return n;
 }
 
 /* ---------- ส่งผ่าน FCM (HTTP v1) ---------- */
