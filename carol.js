@@ -43,7 +43,7 @@
   function halt() { const w = NOW >= 0; NOW = -1; if (w) stop(); fab(); if (w) A.rerender(); }
   function quit() { rest(true); halt(); }
   /* เล่นเองเมื่อแตะจอครั้งแรกหลังเปิดแอป (เบราว์เซอร์ไม่ให้ส่งเสียงก่อนแตะ) · กดหยุดแล้ววันนั้นไม่เล่นเองอีก · ครูปิดทั้งชมรมได้ที่ จัดการ › โหมดเทศกาล */
-  const busyZone = () => document.hidden || !!document.querySelector('.gf-ov') || ['games', 'nt', 'ww', 'court', 'griev', 'sounds'].includes((location.hash || '').slice(2).split('/')[0]);
+  const busyZone = () => document.hidden || !!document.querySelector('.gf-ov,.dm,.gh,.ty') || ['games', 'nt', 'ww', 'court', 'griev', 'sounds'].includes((location.hash || '').slice(2).split('/')[0]);
   function first() { let off = false; try { off = localStorage.getItem(OFF) === day(); } catch (e) { /* ignore */ } if (off || NOW >= 0) return document.removeEventListener('click', first, true); if (!FX.cfg || FX.cfg.song === 'off' || !FX.season() || !document.querySelector('.app') || busyZone()) return; document.removeEventListener('click', first, true); wake(true); setTimeout(() => { if (NOW < 0 && !BUSY) play(0, true); }, 250); }
   document.addEventListener('click', first, true);
   function fab() { let b = document.getElementById('caFab'); if (NOW < 0) { if (b) b.remove(); return; } if (!b) { b = document.createElement('button'); b.id = 'caFab'; b.onclick = e => { e.stopPropagation(); quit(); }; document.body.appendChild(b); } b.innerHTML = '<i>♪</i> หยุดเพลง'; b.setAttribute('aria-label', 'หยุดเพลง ' + SONGS[NOW].n); }

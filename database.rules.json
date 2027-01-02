@@ -793,6 +793,9 @@
       "v29": {
         ".read": true
       },
+      "v31": {
+        ".read": true
+      },
       "v30": {
         ".read": true
       }
@@ -942,6 +945,24 @@
         },
         "hs": {
           ".read": "(auth != null && root.child('ww').child($code).child('meta').child('h').val() == auth.token.email)"
+        }
+      }
+    },
+    "kd": {
+      ".read": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'ntpwm2541@gmail.com' || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).exists()))",
+      ".write": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'ntpwm2541@gmail.com' || root.child('teachers').child(auth.token.email.toLowerCase().replace('.', ',')).exists()))",
+      "$sid": {
+        ".read": "((auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@sappha.ac.th')) && (root.child('c').child('spw').child('members').child(auth.token.email.replace('@sappha.ac.th', '')).child('status').val() == 'active' || root.child('c').child('kt').child('members').child(auth.token.email.replace('@sappha.ac.th', '')).child('status').val() == 'active')) && auth.token.email.replace('@sappha.ac.th', '') == $sid",
+        ".write": "((auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@sappha.ac.th')) && (root.child('c').child('spw').child('members').child(auth.token.email.replace('@sappha.ac.th', '')).child('status').val() == 'active' || root.child('c').child('kt').child('members').child(auth.token.email.replace('@sappha.ac.th', '')).child('status').val() == 'active')) && auth.token.email.replace('@sappha.ac.th', '') == $sid && $sid.matches(/^[0-9]{4,8}$/)",
+        ".validate": "newData.hasChildren(['t', 'at'])",
+        "t": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 300"
+        },
+        "at": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 600000"
+        },
+        "$other": {
+          ".validate": false
         }
       }
     },
